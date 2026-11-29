@@ -296,7 +296,7 @@ export default function ExamSchedulePage() {
     }
     if (finalScore >= 8.5) {
       return (
-        <span className="px-2.5 py-0.5 rounded-md text-xs font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+        <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
           {letterGrade} • Xuất sắc
         </span>
       );
@@ -526,7 +526,7 @@ export default function ExamSchedulePage() {
             <span>Lịch thi học kỳ</span>
             {data?.schedules && (
               <span className={cn(
-                "px-1.5 py-0.2 rounded-full text-[11px] font-bold",
+                "px-1.5 py-0.5 rounded-full text-[11px] font-bold",
                 activeTab === "hubt" ? "bg-white/20 text-white" : "bg-muted text-foreground"
               )}>
                 {data.schedules.length}
@@ -547,7 +547,7 @@ export default function ExamSchedulePage() {
             <span>Kết quả & Điểm thi</span>
             {data?.scores && data.scores.length > 0 ? (
               <span className={cn(
-                "px-2 py-0.2 rounded-full text-[11px] font-bold",
+                "px-2 py-0.5 rounded-full text-[11px] font-bold",
                 activeTab === "scores"
                   ? "bg-white/20 text-white"
                   : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"
@@ -556,7 +556,7 @@ export default function ExamSchedulePage() {
               </span>
             ) : (
               <span className={cn(
-                "px-1.5 py-0.2 rounded-full text-[10px] font-semibold",
+                "px-1.5 py-0.5 rounded-full text-[10px] font-semibold",
                 activeTab === "scores" ? "bg-white/20 text-white" : "bg-primary/10 text-primary"
               )}>
                 Mới
@@ -577,7 +577,7 @@ export default function ExamSchedulePage() {
             <span>Ghi chú riêng</span>
             {customSchedules.length > 0 && (
               <span className={cn(
-                "px-1.5 py-0.2 rounded-full text-[11px] font-bold",
+                "px-1.5 py-0.5 rounded-full text-[11px] font-bold",
                 activeTab === "custom" ? "bg-white/20 text-white" : "bg-muted text-foreground"
               )}>
                 {customSchedules.length}
@@ -639,7 +639,7 @@ export default function ExamSchedulePage() {
                 <div className="relative overflow-hidden bg-card border border-border/80 rounded-2xl p-5 sm:p-6 shadow-2xs before:absolute before:top-0 before:left-0 before:right-0 before:h-1 before:bg-primary">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex items-center gap-3.5">
-                      <div className="w-13 h-13 rounded-2xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center font-black text-xl shadow-xs shrink-0">
+                      <div className="w-13 h-13 rounded-2xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center font-bold text-xl shadow-xs shrink-0">
                         {data.student.fullName.charAt(0) || "SV"}
                       </div>
                       <div>
@@ -679,7 +679,7 @@ export default function ExamSchedulePage() {
                     <div className="flex items-center gap-2.5 self-start sm:self-center flex-wrap">
                       <div className="bg-muted/50 px-4 py-2.5 rounded-xl border border-border/60 text-right">
                         <span className="text-[11px] font-medium text-muted-foreground block">Môn thi học kỳ</span>
-                        <span className="text-lg sm:text-xl font-black font-mono tabular-nums text-foreground">
+                        <span className="text-lg sm:text-xl font-bold font-mono tabular-nums text-foreground">
                           {data.totalSubjects} môn
                         </span>
                       </div>
@@ -797,10 +797,10 @@ export default function ExamSchedulePage() {
                           <div className="flex items-start gap-3.5">
                             {/* Calendar Date Block */}
                             <div className="flex flex-col items-center justify-center w-13 h-13 sm:w-14 sm:h-14 rounded-xl bg-muted/60 border border-border shadow-xs shrink-0 text-center">
-                              <span className="text-[9px] font-black uppercase tracking-wider text-primary">
+                              <span className="text-[9px] font-bold uppercase tracking-wider text-primary">
                                 Thg {monthNumber}
                               </span>
-                              <span className="text-xl font-black text-foreground tabular-nums leading-none mt-0.5">
+                              <span className="text-xl font-bold text-foreground tabular-nums leading-none mt-0.5">
                                 {dayNumber}
                               </span>
                               <span className="text-[9px] text-muted-foreground font-semibold font-mono mt-0.5">
@@ -1102,7 +1102,7 @@ export default function ExamSchedulePage() {
                             <span>Ngày thi: {score.examDate || "Đang cập nhật"}</span>
                           </span>
                           {score.note && (
-                            <span className="px-1.5 py-0.2 rounded bg-muted text-muted-foreground text-[10px] font-medium">
+                            <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground text-[10px] font-medium">
                               {score.note}
                             </span>
                           )}
@@ -1126,7 +1126,7 @@ export default function ExamSchedulePage() {
                           <span className="text-[10px] font-bold text-primary uppercase tracking-wider block">
                             Điểm Thi
                           </span>
-                          <span className={cn("text-lg font-black", getScoreColor(score.examScore))}>
+                          <span className={cn("text-lg font-bold", getScoreColor(score.examScore))}>
                             {score.examScore !== null ? score.examScore : "--"}
                           </span>
                         </div>
@@ -1136,7 +1136,7 @@ export default function ExamSchedulePage() {
                           <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                             Điểm HP
                           </span>
-                          <span className={cn("text-lg font-black", getScoreColor(score.finalScore))}>
+                          <span className={cn("text-lg font-bold", getScoreColor(score.finalScore))}>
                             {score.finalScore !== null ? score.finalScore : "--"}
                           </span>
                         </div>
@@ -1210,10 +1210,10 @@ export default function ExamSchedulePage() {
                             <td className={cn("py-3.5 px-3 text-center font-bold text-sm bg-muted/40", getScoreColor(score.testScore))}>
                               {score.testScore !== null ? score.testScore : "--"}
                             </td>
-                            <td className={cn("py-3.5 px-3 text-center font-black text-sm bg-primary/5", getScoreColor(score.examScore))}>
+                            <td className={cn("py-3.5 px-3 text-center font-bold text-sm bg-primary/5", getScoreColor(score.examScore))}>
                               {score.examScore !== null ? score.examScore : "--"}
                             </td>
-                            <td className={cn("py-3.5 px-3 text-center font-black text-base bg-emerald-500/5", getScoreColor(score.finalScore))}>
+                            <td className={cn("py-3.5 px-3 text-center font-bold text-base bg-emerald-500/5", getScoreColor(score.finalScore))}>
                               {score.finalScore !== null ? score.finalScore : "--"}
                             </td>
                             <td className="py-3.5 px-3 text-center whitespace-nowrap">

@@ -404,7 +404,7 @@ export default function QuizzesPage() {
             )}
           >
             <span>Tất cả</span>
-            <span className="text-[10px] opacity-80 px-1.5 py-0.2 rounded-full bg-black/15 dark:bg-white/15">
+            <span className="text-[10px] opacity-80 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-white/15">
               {quizzes.length}
             </span>
           </button>
@@ -423,7 +423,7 @@ export default function QuizzesPage() {
               >
                 <span>{cat.name}</span>
                 {cat.count > 0 && (
-                  <span className="text-[10px] opacity-80 px-1.5 py-0.2 rounded-full bg-black/15 dark:bg-white/15">
+                  <span className="text-[10px] opacity-80 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-white/15">
                     {cat.count}
                   </span>
                 )}
@@ -441,7 +441,7 @@ export default function QuizzesPage() {
               )}
             >
               <span>Chưa phân loại</span>
-              <span className="text-[10px] opacity-80 px-1.5 py-0.2 rounded-full bg-black/15 dark:bg-white/15">
+              <span className="text-[10px] opacity-80 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-white/15">
                 {unclassifiedCount}
               </span>
             </button>
@@ -476,7 +476,7 @@ export default function QuizzesPage() {
             >
               <span>{s.subject}</span>
               {s.status === 'today' ? (
-                <span className="text-[10px] bg-rose-500 text-white px-1 py-0.2 rounded font-bold">Hôm nay</span>
+                <span className="text-[10px] bg-rose-500 text-white px-1 py-0.5 rounded font-bold">Hôm nay</span>
               ) : s.countdownText ? (
                 <span className="text-[10px] opacity-75 font-normal">({s.countdownText})</span>
               ) : null}
@@ -697,7 +697,7 @@ export default function QuizzesPage() {
                       <div className="mb-1.5 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 font-medium">
                         <span>Lịch thi: {quiz.matchedSubject.date} ({quiz.matchedSubject.time})</span>
                         {quiz.matchedSubject.countdownText && (
-                          <span className="px-1.5 py-0.2 bg-amber-500/10 border border-amber-500/20 rounded text-[10px] font-semibold">
+                          <span className="px-1.5 py-0.5 bg-amber-500/10 border border-amber-500/20 rounded text-[10px] font-semibold">
                             {quiz.matchedSubject.countdownText}
                           </span>
                         )}

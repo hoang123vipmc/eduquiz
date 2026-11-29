@@ -536,7 +536,7 @@ export default function QuizResultPage() {
       {showScorecardModal && result && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in">
           <div className="fixed inset-0" onClick={() => setShowScorecardModal(false)} />
-          <div className="relative w-full max-w-lg bg-card border-2 border-border/80 rounded-3xl p-6 sm:p-8 shadow-2xl z-10 space-y-6 animate-in zoom-in-95 duration-200">
+          <div className="relative w-full max-w-lg bg-card border-2 border-border/80 rounded-2xl p-6 sm:p-8 shadow-2xl z-10 space-y-6 animate-in zoom-in-95 duration-200">
             {/* Close */}
             <button 
               onClick={() => setShowScorecardModal(false)}
@@ -554,7 +554,7 @@ export default function QuizResultPage() {
 
               <div>
                 <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Học viên</p>
-                <h3 className="text-xl font-black text-foreground mt-0.5">
+                <h3 className="text-xl font-bold text-foreground mt-0.5">
                   {user?.name || "Học viên OpenQuiz"}
                 </h3>
               </div>
@@ -576,7 +576,7 @@ export default function QuizResultPage() {
                     ? "border-blue-500 bg-blue-500/10 text-blue-500 shadow-blue-500/20"
                     : "border-rose-500 bg-rose-500/10 text-rose-500 shadow-rose-500/20"
                 )}>
-                  <span className="text-3xl font-black tracking-tight">{result.score}</span>
+                  <span className="text-3xl font-bold tracking-tight">{result.score}</span>
                   <span className="text-[10px] font-bold uppercase tracking-wider opacity-80">Điểm số</span>
                 </div>
                 <div className="mt-2 text-xs font-bold text-foreground">

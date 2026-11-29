@@ -15,7 +15,6 @@ import {
   Sparkles,
   HelpCircle,
   FileQuestion,
-  TrendingUp,
   CheckCircle2,
   Check,
   CalendarCheck,
@@ -236,7 +235,7 @@ export default function DashboardPage() {
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                     <span>Đồng bộ lịch thi tự động</span>
-                    <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-primary/10 text-primary border border-primary/20">Chưa gắn MSV</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">Chưa gắn MSV</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground truncate">
                     Cập nhật Mã sinh viên trong Cài đặt để hệ thống tự động ưu tiên đề ôn tập theo lịch thi.
@@ -329,87 +328,37 @@ export default function DashboardPage() {
       </div>
 
       {/* Statistics Cards - 2 cols on mobile, 4 on desktop */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {loading ? (
           [1, 2, 3, 4].map((i) => (
-            <div 
-              key={i} 
-              className="p-3.5 sm:p-5 rounded-xl sm:rounded-2xl bg-card border border-border/80 animate-pulse flex flex-col justify-between h-[96px] sm:h-[116px]"
-            >
-              <div className="flex items-center gap-2 sm:gap-3">
-                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-muted/80 dark:bg-muted/40 shrink-0" />
-                <div className="h-3.5 w-16 bg-muted/80 dark:bg-muted/40 rounded" />
-              </div>
-              <div className="flex items-baseline gap-2">
-                <div className="h-7 sm:h-8 w-16 bg-muted/80 dark:bg-muted/40 rounded-md" />
-                <div className="h-3 w-10 bg-muted/80 dark:bg-muted/40 rounded" />
-              </div>
+            <div key={i} className="p-4 rounded-xl bg-card border border-border shadow-2xs animate-pulse h-[104px]">
+              <div className="h-3 w-16 bg-muted rounded mb-4" />
+              <div className="h-7 w-20 bg-muted rounded-md" />
             </div>
           ))
         ) : (
-          <>
-            <div className="p-3.5 sm:p-5 rounded-xl sm:rounded-2xl bg-card border border-border/80 hover:border-blue-500/40 hover:shadow-xs transition-all group">
-              <div className="flex items-center justify-between mb-2 sm:mb-3">
-                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
+          [
+            { label: "Đã làm", icon: BookOpen, value: stats.total_quizzes, unit: "bộ đề", unitClass: "text-muted-foreground" },
+            { label: "Chính xác", icon: Target, value: `${stats.accuracy}%`, unit: "trung bình", unitClass: "text-muted-foreground", progress: stats.accuracy },
+            { label: "Thời gian", icon: Clock, value: formatTime(stats.total_time_seconds), unit: "tổng cộng", unitClass: "text-muted-foreground" },
+            { label: "Chuỗi ngày", icon: Flame, value: `${stats.streak_days}d`, unit: "liên tục", unitClass: "text-orange-600 dark:text-orange-400" },
+          ].map(({ label, icon: Icon, value, unit, unitClass, progress }) => (
+            <div key={label} className="p-4 rounded-xl bg-card border border-border shadow-2xs hover:border-primary/30 transition-colors">
+              <div className="flex items-center gap-2 text-muted-foreground mb-3">
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="text-xs font-medium truncate">{label}</span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl sm:text-3xl font-semibold tracking-tight tabular-nums text-foreground">{value}</span>
+                <span className={cn("text-xs font-medium", unitClass)}>{unit}</span>
+              </div>
+              {progress !== undefined && (
+                <div className="progress-bar mt-2.5 h-1">
+                  <div className="progress-bar-fill" style={{ transform: `scaleX(${Math.min(100, Math.max(0, progress)) / 100})` }} />
                 </div>
-                <span className="text-[10px] sm:text-xs font-bold text-muted-foreground uppercase tracking-wider truncate">ĐÃ LÀM</span>
-              </div>
-              <div className="flex items-baseline gap-1.5 sm:gap-2">
-                <div className="text-2xl sm:text-3xl font-extrabold text-foreground tabular-nums tracking-tight">{stats.total_quizzes}</div>
-                <span className="text-[11px] sm:text-xs text-muted-foreground font-medium">bộ đề</span>
-              </div>
+              )}
             </div>
-            
-            <div className="p-3.5 sm:p-5 rounded-xl sm:rounded-2xl bg-card border border-border/80 hover:border-emerald-500/40 hover:shadow-xs transition-all group">
-              <div className="flex items-center justify-between mb-2 sm:mb-3">
-                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Target className="w-4 h-4 sm:w-5 sm:h-5" />
-                </div>
-                <span className="text-[10px] sm:text-xs font-bold text-muted-foreground uppercase tracking-wider truncate">CHÍNH XÁC</span>
-              </div>
-              <div className="flex items-baseline gap-1.5 sm:gap-2">
-                <div className="text-2xl sm:text-3xl font-extrabold text-foreground tabular-nums tracking-tight">{stats.accuracy}%</div>
-                <span className="text-[10px] sm:text-xs text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-0.5">
-                  <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5" /> Chuẩn
-                </span>
-              </div>
-              <div className="w-full bg-muted rounded-full h-1 mt-2 overflow-hidden">
-                <div 
-                  className="bg-emerald-500 h-1 rounded-full transition-all duration-500" 
-                  style={{ width: `${Math.min(100, Math.max(0, stats.accuracy))}%` }} 
-                />
-              </div>
-            </div>
-
-            <div className="p-3.5 sm:p-5 rounded-xl sm:rounded-2xl bg-card border border-border/80 hover:border-amber-500/40 hover:shadow-xs transition-all group">
-              <div className="flex items-center justify-between mb-2 sm:mb-3">
-                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
-                </div>
-                <span className="text-[10px] sm:text-xs font-bold text-muted-foreground uppercase tracking-wider truncate">THỜI GIAN</span>
-              </div>
-              <div className="flex items-baseline gap-1.5 sm:gap-2">
-                <div className="text-2xl sm:text-3xl font-extrabold text-foreground font-mono tabular-nums tracking-tight">
-                  {formatTime(stats.total_time_seconds)}
-                </div>
-                <span className="text-[11px] sm:text-xs text-muted-foreground hidden sm:inline">tổng cộng</span>
-              </div>
-            </div>
-
-            <div className="p-3.5 sm:p-5 rounded-xl sm:rounded-2xl bg-card border border-border/80 hover:border-orange-500/40 hover:shadow-xs transition-all group">
-              <div className="flex items-center justify-between mb-2 sm:mb-3">
-                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Flame className="w-4 h-4 sm:w-5 sm:h-5" />
-                </div>
-                <span className="text-[10px] sm:text-xs font-bold text-muted-foreground uppercase tracking-wider truncate">CHUỖI NGÀY</span>
-              </div>
-              <div className="flex items-baseline gap-1.5 sm:gap-2">
-                <div className="text-2xl sm:text-3xl font-extrabold text-foreground tabular-nums tracking-tight">{stats.streak_days}d</div>
-                <span className="text-[10px] sm:text-xs text-orange-600 dark:text-orange-400 font-bold">Liên tục</span>
-              </div>
-            </div>
-          </>
+          ))
         )}
       </div>
 

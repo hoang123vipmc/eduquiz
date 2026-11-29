@@ -139,7 +139,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
             <span className="font-semibold text-sm tracking-tight text-foreground">
               OpenQuiz
             </span>
-            <span className="text-[10px] font-mono text-muted-foreground border border-border rounded px-1 py-0.2 bg-secondary/60">
+            <span className="text-[10px] font-mono text-muted-foreground border border-border rounded px-1 py-0.5 bg-secondary/60">
               2.6
             </span>
           </div>
@@ -217,7 +217,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
                 <span className="flex-1 truncate">{link.name}</span>
                 {(link as any).badge && (
                   <span className={cn(
-                    "px-1.5 py-0.2 rounded text-[10px] font-mono font-medium border",
+                    "px-1.5 py-0.5 rounded text-[10px] font-mono font-medium border",
                     reallyActive 
                       ? "bg-primary/10 text-primary border-primary/20" 
                       : "bg-secondary text-muted-foreground border-border"

@@ -188,7 +188,7 @@ export default function ExamScoresPage() {
     }
     if (finalScore >= 8.5) {
       return (
-        <span className="px-2.5 py-0.5 rounded-md text-xs font-black bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+        <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
           {letterGrade} • Xuất sắc
         </span>
       );
@@ -551,7 +551,7 @@ export default function ExamScoresPage() {
                         <span>Ngày thi: {score.examDate || "Đang cập nhật"}</span>
                       </span>
                       {score.note && (
-                        <span className="px-1.5 py-0.2 rounded bg-muted text-muted-foreground text-[10px] font-medium">
+                        <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground text-[10px] font-medium">
                           {score.note}
                         </span>
                       )}
@@ -575,7 +575,7 @@ export default function ExamScoresPage() {
                       <span className="text-[10px] font-bold text-primary uppercase tracking-wider block">
                         Điểm Thi
                       </span>
-                      <span className={cn("text-lg font-black", getScoreColor(score.examScore))}>
+                      <span className={cn("text-lg font-bold", getScoreColor(score.examScore))}>
                         {score.examScore !== null ? score.examScore : "--"}
                       </span>
                     </div>
@@ -585,7 +585,7 @@ export default function ExamScoresPage() {
                       <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">
                         Điểm HP
                       </span>
-                      <span className={cn("text-lg font-black", getScoreColor(score.finalScore))}>
+                      <span className={cn("text-lg font-bold", getScoreColor(score.finalScore))}>
                         {score.finalScore !== null ? score.finalScore : "--"}
                       </span>
                     </div>
@@ -659,10 +659,10 @@ export default function ExamScoresPage() {
                         <td className={cn("py-3.5 px-3 text-center font-bold text-sm bg-muted/40", getScoreColor(score.testScore))}>
                           {score.testScore !== null ? score.testScore : "--"}
                         </td>
-                        <td className={cn("py-3.5 px-3 text-center font-black text-sm bg-primary/5", getScoreColor(score.examScore))}>
+                        <td className={cn("py-3.5 px-3 text-center font-bold text-sm bg-primary/5", getScoreColor(score.examScore))}>
                           {score.examScore !== null ? score.examScore : "--"}
                         </td>
-                        <td className={cn("py-3.5 px-3 text-center font-black text-base bg-emerald-500/5", getScoreColor(score.finalScore))}>
+                        <td className={cn("py-3.5 px-3 text-center font-bold text-base bg-emerald-500/5", getScoreColor(score.finalScore))}>
                           {score.finalScore !== null ? score.finalScore : "--"}
                         </td>
                         <td className="py-3.5 px-3 text-center whitespace-nowrap">

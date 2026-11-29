@@ -438,7 +438,7 @@ export default function MyQuizzesPage() {
             )}
           >
             <span>Tất cả</span>
-            <span className="text-[10px] opacity-80 px-1.5 py-0.2 rounded-full bg-black/15 dark:bg-white/15">
+            <span className="text-[10px] opacity-80 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-white/15">
               {quizzes.length}
             </span>
           </button>
@@ -457,7 +457,7 @@ export default function MyQuizzesPage() {
               >
                 <span>{cat.name}</span>
                 {cat.count > 0 && (
-                  <span className="text-[10px] opacity-80 px-1.5 py-0.2 rounded-full bg-black/15 dark:bg-white/15">
+                  <span className="text-[10px] opacity-80 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-white/15">
                     {cat.count}
                   </span>
                 )}
@@ -475,7 +475,7 @@ export default function MyQuizzesPage() {
               )}
             >
               <span>Chưa phân loại</span>
-              <span className="text-[10px] opacity-80 px-1.5 py-0.2 rounded-full bg-black/15 dark:bg-white/15">
+              <span className="text-[10px] opacity-80 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-white/15">
                 {unclassifiedCount}
               </span>
             </button>
