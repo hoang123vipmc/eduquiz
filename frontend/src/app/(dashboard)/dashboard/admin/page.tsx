@@ -319,41 +319,41 @@ export default function AdminPage() {
       {/* Toast */}
       {toast && (
         <div className={cn(
-          "fixed top-5 right-5 z-[100] flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold shadow-lg border animate-in slide-in-from-right-4 duration-300",
+          "fixed top-5 right-5 z-[100] flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-medium shadow-lg border bg-card animate-in slide-in-from-right-4 duration-300",
           toast.type === "success"
-            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
-            : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20"
+            ? "text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+            : "text-rose-700 dark:text-rose-400 border-rose-500/30"
         )}>
           {toast.type === "success"
-            ? <CheckCircle2 className="w-4 h-4" />
-            : <AlertCircle className="w-4 h-4" />}
+            ? <CheckCircle2 className="w-4 h-4 shrink-0" />
+            : <AlertCircle className="w-4 h-4 shrink-0" />}
           {toast.text}
         </div>
       )}
 
       {/* Header */}
-      <div className="flex items-center gap-4">
-        <div className="w-12 h-12 rounded-xl bg-rose-500/10 flex items-center justify-center text-rose-500">
-          <UserCog className="w-6 h-6" />
+      <div className="flex items-center gap-3.5 pb-4 border-b border-border">
+        <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+          <UserCog className="w-5 h-5" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Quản lý người dùng</h1>
-          <p className="text-sm text-muted-foreground">Xem và quản trị toàn bộ tài khoản trong hệ thống</p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Quản lý người dùng</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Xem và quản trị toàn bộ tài khoản trong hệ thống</p>
         </div>
       </div>
 
       {/* Overview Stats */}
       {overview && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
           {[
             { label: "Tổng người dùng", value: overview.total_users, color: "text-primary" },
-            { label: "Mới trong tuần", value: overview.new_users_week, color: "text-emerald-500" },
-            { label: "Lượt thi", value: overview.total_attempts, color: "text-blue-500" },
-            { label: "Tài khoản bị khóa", value: overview.banned_users, color: "text-rose-500" },
-            { label: "Quản trị viên", value: overview.admin_users, color: "text-amber-500" },
+            { label: "Mới trong tuần", value: overview.new_users_week, color: "text-emerald-600 dark:text-emerald-400" },
+            { label: "Lượt thi", value: overview.total_attempts, color: "text-foreground" },
+            { label: "Tài khoản bị khóa", value: overview.banned_users, color: "text-rose-600 dark:text-rose-400" },
+            { label: "Quản trị viên", value: overview.admin_users, color: "text-amber-600 dark:text-amber-400" },
           ].map(stat => (
-            <div key={stat.label} className="p-4 rounded-2xl bg-card border border-border text-center hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200">
-              <p className={cn("text-3xl font-black", stat.color)}>{stat.value}</p>
+            <div key={stat.label} className="p-4 rounded-xl bg-card border border-border text-center shadow-2xs transition-colors">
+              <p className={cn("text-2xl sm:text-3xl font-bold font-mono tabular-nums", stat.color)}>{stat.value}</p>
               <p className="text-xs font-medium text-muted-foreground mt-1">{stat.label}</p>
             </div>
           ))}

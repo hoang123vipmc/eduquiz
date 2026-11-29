@@ -100,10 +100,10 @@ export function FormatGuideModal({ isOpen, onClose }: FormatGuideModalProps) {
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
-                  className={`px-4 py-2 text-sm font-medium rounded-full transition-colors border ${
+                  className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors border cursor-pointer ${
                     activeTab === tab 
-                      ? 'bg-[#4F7CFF] text-white border-[#4F7CFF]' 
-                      : 'bg-transparent text-foreground/80 border-border hover:bg-muted'
+                      ? 'bg-primary text-primary-foreground border-primary shadow-2xs' 
+                      : 'bg-card text-muted-foreground border-border hover:bg-secondary hover:text-foreground'
                   }`}
                 >
                   {tab}
@@ -113,7 +113,7 @@ export function FormatGuideModal({ isOpen, onClose }: FormatGuideModalProps) {
 
             {/* Phần 3: Khung hiển thị Ví dụ */}
             <div className="relative">
-              <div className="border border-border rounded-xl p-5 bg-muted/40">
+              <div className="border border-border rounded-xl p-5 bg-secondary/40">
                 <pre className="text-sm font-mono text-foreground whitespace-pre-wrap">
                   {EXAMPLES[activeTab]}
                 </pre>
@@ -121,17 +121,17 @@ export function FormatGuideModal({ isOpen, onClose }: FormatGuideModalProps) {
               <div className="mt-3 flex justify-end">
                 <button 
                   onClick={handleCopy}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-white bg-[#4F7CFF] hover:bg-[#6D91FF] rounded-lg transition-colors shadow-sm"
+                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-primary-foreground bg-primary hover:bg-primary/90 rounded-lg transition-colors shadow-2xs cursor-pointer"
                 >
                   {copied ? (
                     <>
-                      <Check className="w-4 h-4" />
+                      <Check className="w-3.5 h-3.5" />
                       Đã chép!
                     </>
                   ) : (
                     <>
-                      <Copy className="w-4 h-4" />
-                      Sao chép
+                      <Copy className="w-3.5 h-3.5" />
+                      Sao chép mẫu
                     </>
                   )}
                 </button>
@@ -142,13 +142,13 @@ export function FormatGuideModal({ isOpen, onClose }: FormatGuideModalProps) {
         </div>
 
         {/* Footer */}
-        <div className="bg-secondary/40 p-5 border-t border-border space-y-2">
-          <p className="font-semibold text-foreground text-center text-sm">
-            Hãy sao chép cấu trúc văn bản trên và dán vào phần soạn thảo để xem trước câu hỏi nhé!
+        <div className="bg-secondary/30 p-4 sm:p-5 border-t border-border space-y-1.5">
+          <p className="font-semibold text-foreground text-center text-xs sm:text-sm">
+            Hãy sao chép cấu trúc văn bản trên và dán vào phần soạn thảo để xem trước câu hỏi.
           </p>
-          <p className="text-center text-sm text-muted-foreground">
+          <p className="text-center text-xs text-muted-foreground">
             Cần hỗ trợ thêm về định dạng?{' '}
-            <span className="inline-flex items-center gap-1 text-[#4F7CFF] font-medium">
+            <span className="inline-flex items-center gap-1 text-primary font-medium">
               Liên hệ quản trị viên
             </span>
           </p>

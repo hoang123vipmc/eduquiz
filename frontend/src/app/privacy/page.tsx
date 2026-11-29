@@ -27,7 +27,7 @@ export default function PrivacyPage() {
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-xs">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-7 h-7 rounded-lg bg-foreground text-background flex items-center justify-center font-mono font-bold text-xs">
+            <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-mono font-bold text-xs shadow-2xs">
               OQ
             </div>
             <span className="font-semibold text-base tracking-tight">
@@ -52,9 +52,9 @@ export default function PrivacyPage() {
       {/* Hero Header */}
       <div className="border-b border-border bg-secondary/20 py-10 sm:py-14">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md text-xs font-medium bg-primary/10 text-primary border border-primary/20 mb-2">
             <ShieldCheck className="w-3.5 h-3.5" />
-            Tuân thủ Nghị định 13/2023/NĐ-CP & Bảo mật dữ liệu
+            Tuân thủ Nghị định 13/2023/NĐ-CP &amp; Bảo mật dữ liệu
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
             Chính sách bảo mật

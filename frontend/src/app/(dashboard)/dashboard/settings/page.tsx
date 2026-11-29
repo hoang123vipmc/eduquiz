@@ -109,30 +109,30 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto py-8">
-      <div className="flex items-center gap-3 mb-8">
-        <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-          <Settings className="w-6 h-6" />
+    <div className="max-w-4xl mx-auto space-y-6 pb-12">
+      <div className="flex items-center gap-3.5 pb-4 border-b border-border">
+        <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+          <Settings className="w-5 h-5" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Cài đặt hệ thống</h1>
-          <p className="text-muted-foreground text-sm">Quản lý thông tin tài khoản và tùy chỉnh giao diện</p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Cài đặt hệ thống</h1>
+          <p className="text-muted-foreground text-xs sm:text-sm mt-0.5">Quản lý thông tin tài khoản và tùy chỉnh giao diện</p>
         </div>
       </div>
 
-      <div className="flex flex-col md:flex-row gap-8">
+      <div className="flex flex-col md:flex-row gap-6">
         {/* Sidebar Menu */}
-        <div className="w-full md:w-64 flex flex-col gap-2 shrink-0">
+        <div className="w-full md:w-60 flex flex-col gap-1 shrink-0">
           <button
             onClick={() => setActiveTab("account")}
             className={cn(
-              "flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors text-left",
+              "flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors text-left cursor-pointer",
               activeTab === "account" 
-                ? "bg-primary text-primary-foreground shadow-md shadow-primary/20" 
-                : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                ? "bg-primary text-primary-foreground shadow-2xs" 
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
             )}
           >
-            <User className="w-5 h-5" /> Thông tin tài khoản
+            <User className="w-4 h-4" /> Thông tin tài khoản
           </button>
           
           {/* Ẩn mục Đổi mật khẩu nếu dùng Google Login */}
@@ -140,43 +140,43 @@ export default function SettingsPage() {
             <button
               onClick={() => setActiveTab("security")}
               className={cn(
-                "flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors text-left",
+                "flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors text-left cursor-pointer",
                 activeTab === "security" 
-                  ? "bg-primary text-primary-foreground shadow-md shadow-primary/20" 
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                  ? "bg-primary text-primary-foreground shadow-2xs" 
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
               )}
             >
-              <Lock className="w-5 h-5" /> Đổi mật khẩu
+              <Lock className="w-4 h-4" /> Đổi mật khẩu
             </button>
           )}
 
           <button
             onClick={() => setActiveTab("appearance")}
             className={cn(
-              "flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors text-left",
+              "flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors text-left cursor-pointer",
               activeTab === "appearance" 
-                ? "bg-primary text-primary-foreground shadow-md shadow-primary/20" 
-                : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                ? "bg-primary text-primary-foreground shadow-2xs" 
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
             )}
           >
-            <Monitor className="w-5 h-5" /> Giao diện hiển thị
+            <Monitor className="w-4 h-4" /> Giao diện hiển thị
           </button>
 
           <button
             onClick={() => setActiveTab("sound")}
             className={cn(
-              "flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-colors text-left",
+              "flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors text-left cursor-pointer",
               activeTab === "sound" 
-                ? "bg-primary text-primary-foreground shadow-md shadow-primary/20" 
-                : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                ? "bg-primary text-primary-foreground shadow-2xs" 
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
             )}
           >
-            <Volume2 className="w-5 h-5" /> Âm thanh & Hiệu ứng
+            <Volume2 className="w-4 h-4" /> Âm thanh &amp; Hiệu ứng
           </button>
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 bg-card border border-border rounded-[20px] p-6 shadow-sm min-h-[400px]">
+        <div className="flex-1 bg-card border border-border rounded-xl p-5 sm:p-6 shadow-2xs min-h-[400px]">
           
           {/* Account Tab */}
           {activeTab === "account" && (
@@ -417,44 +417,51 @@ export default function SettingsPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {/* Light Mode */}
                 <button 
+                  type="button"
                   onClick={() => setTheme('light')}
                   className={cn(
-                    "flex flex-col items-center p-4 rounded-2xl border-2 transition-all",
-                    theme === 'light' ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/50"
+                    "flex flex-col items-center p-3.5 rounded-xl border-2 transition-colors cursor-pointer",
+                    theme === 'light' ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/40"
                   )}
                 >
-                  <div className="w-full h-24 bg-slate-100 rounded-lg mb-4 flex items-center justify-center overflow-hidden border border-slate-200">
-                    <Sun className="w-8 h-8 text-amber-500" />
+                  <div className="w-full h-24 bg-[#fafafa] rounded-lg mb-3 flex items-center justify-center overflow-hidden border border-[#e4e4e7]">
+                    <Sun className="w-7 h-7 text-amber-500" />
                   </div>
-                  <span className="font-semibold text-foreground">Sáng (Light)</span>
+                  <span className="text-sm font-semibold text-foreground">Sáng (Light)</span>
                 </button>
 
                 {/* Dark Mode */}
                 <button 
+                  type="button"
                   onClick={() => setTheme('dark')}
                   className={cn(
-                    "flex flex-col items-center p-4 rounded-2xl border-2 transition-all",
-                    theme === 'dark' ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/50"
+                    "flex flex-col items-center p-3.5 rounded-xl border-2 transition-colors cursor-pointer",
+                    theme === 'dark' ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/40"
                   )}
                 >
-                  <div className="w-full h-24 bg-card rounded-lg mb-4 flex items-center justify-center overflow-hidden border border-border">
-                    <Moon className="w-8 h-8 text-blue-400" />
+                  <div className="w-full h-24 bg-[#09090b] rounded-lg mb-3 flex items-center justify-center overflow-hidden border border-[#27272a]">
+                    <Moon className="w-7 h-7 text-[#3b82f6]" />
                   </div>
-                  <span className="font-semibold text-foreground">Tối (Dark)</span>
+                  <span className="text-sm font-semibold text-foreground">Tối (Dark)</span>
                 </button>
 
                 {/* System Mode */}
                 <button 
+                  type="button"
                   onClick={() => setTheme('system')}
                   className={cn(
-                    "flex flex-col items-center p-4 rounded-2xl border-2 transition-all",
-                    theme === 'system' ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/50"
+                    "flex flex-col items-center p-3.5 rounded-xl border-2 transition-colors cursor-pointer",
+                    theme === 'system' ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/40"
                   )}
                 >
-                  <div className="w-full h-24 bg-secondary rounded-lg mb-4 flex items-center justify-center overflow-hidden border border-border">
-                    <Monitor className="w-8 h-8 text-muted-foreground" />
+                  <div className="w-full h-24 rounded-lg mb-3 relative overflow-hidden border border-border flex items-center justify-center">
+                    <div className="absolute inset-y-0 left-0 w-1/2 bg-[#fafafa]" />
+                    <div className="absolute inset-y-0 right-0 w-1/2 bg-[#09090b]" />
+                    <div className="relative z-10 w-10 h-10 rounded-lg bg-card/95 border border-border flex items-center justify-center shadow-xs">
+                      <Monitor className="w-5 h-5 text-foreground" />
+                    </div>
                   </div>
-                  <span className="font-semibold text-foreground">Theo hệ thống</span>
+                  <span className="text-sm font-semibold text-foreground">Theo hệ thống</span>
                 </button>
               </div>
 

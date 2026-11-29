@@ -73,31 +73,31 @@ export default function AdminNotificationsPage() {
   if (!isSuperAdmin) return null;
 
   return (
-    <div className="max-w-4xl mx-auto py-8 px-4 space-y-8">
+    <div className="max-w-4xl mx-auto space-y-6 pb-12">
       {toast && (
         <div className={cn(
-          "fixed top-5 right-5 z-[100] flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-semibold shadow-lg border animate-in slide-in-from-right-4",
+          "fixed top-5 right-5 z-[100] flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-medium shadow-lg border bg-card animate-in slide-in-from-right-4",
           toast.type === "success"
-            ? "bg-emerald-500/10 text-emerald-700 border-emerald-500/20"
-            : "bg-rose-500/10 text-rose-700 border-rose-500/20"
+            ? "text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+            : "text-rose-700 dark:text-rose-400 border-rose-500/30"
         )}>
-          {toast.type === "success" ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+          {toast.type === "success" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
           {toast.text}
         </div>
       )}
 
-      <div className="flex items-center gap-4">
-        <div className="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-500">
-          <Megaphone className="w-6 h-6" />
+      <div className="flex items-center gap-3.5 pb-4 border-b border-border">
+        <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+          <Megaphone className="w-5 h-5" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Phát thông báo hệ thống</h1>
-          <p className="text-sm text-muted-foreground">Tạo thông báo về tính năng mới, cập nhật cho toàn bộ người dùng.</p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Phát thông báo hệ thống</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Tạo thông báo về tính năng mới, cập nhật cho toàn bộ người dùng.</p>
         </div>
       </div>
 
-      <div className="grid md:grid-cols-2 gap-8">
-        <div className="bg-card border border-border rounded-2xl p-6 shadow-sm h-fit">
+      <div className="grid md:grid-cols-2 gap-6">
+        <div className="bg-card border border-border rounded-xl p-5 sm:p-6 shadow-2xs h-fit">
           <h2 className="text-lg font-bold mb-4">Tạo thông báo mới</h2>
           <form onSubmit={handleSend} className="space-y-4">
             <div>

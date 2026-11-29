@@ -85,15 +85,15 @@ export default function BookmarksPage() {
   return (
     <div className="space-y-6 animate-in fade-in duration-300 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-2xl bg-card border border-border/80 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0 border border-amber-500/25">
-            <Bookmark className="w-6 h-6 fill-current" />
+          <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
+            <Bookmark className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold text-foreground">Sổ tay câu hỏi khó</h1>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold border border-amber-500/30">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Sổ tay câu hỏi khó</h1>
+              <span className="text-xs px-2 py-0.5 rounded-md bg-secondary text-muted-foreground font-mono font-medium border border-border tabular-nums">
                 {bookmarks.length} câu
               </span>
             </div>
@@ -107,7 +107,7 @@ export default function BookmarksPage() {
           {bookmarks.length > 0 && (
             <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold transition-colors"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-card hover:bg-secondary text-foreground text-xs font-medium transition-colors cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>In / Xuất PDF</span>
@@ -115,7 +115,7 @@ export default function BookmarksPage() {
           )}
           <button
             onClick={() => router.push('/dashboard/quizzes')}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow-xs transition-all active:scale-95"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>Kho đề thi</span>

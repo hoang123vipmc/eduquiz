@@ -144,21 +144,21 @@ export default function HistoryPage() {
     <div className="space-y-7 animate-in fade-in duration-300 pb-12">
       
       {/* Header Area */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-border/40">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-border">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shadow-xs shrink-0">
-            <History className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
+            <History className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
                 Lịch sử làm bài
               </h1>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-medium bg-secondary text-muted-foreground border border-border tabular-nums">
                 {totalCount} lượt thi
               </span>
             </div>
-            <p className="text-sm text-muted-foreground mt-0.5">
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
               Theo dõi chi tiết các lượt thi, điểm số và xem lại từng bài làm đã nộp.
             </p>
           </div>
@@ -166,7 +166,7 @@ export default function HistoryPage() {
 
         <button 
           onClick={() => router.push('/dashboard/quizzes')}
-          className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-xs hover:shadow-md shrink-0"
+          className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors shadow-2xs shrink-0 cursor-pointer"
         >
           <BookOpen className="w-4 h-4" /> Làm đề thi mới
         </button>
@@ -174,35 +174,35 @@ export default function HistoryPage() {
 
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
-        <div className="col-span-2 sm:col-span-1 p-3.5 sm:p-4 rounded-2xl bg-card border border-border shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-blue-500/10 text-primary flex items-center justify-center shrink-0">
+        <div className="col-span-2 sm:col-span-1 p-4 rounded-xl bg-card border border-border shadow-2xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
             <Award className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-[11px] sm:text-xs font-medium text-muted-foreground">Tổng số lượt làm bài</p>
-            <p className="text-lg sm:text-xl font-bold text-foreground mt-0.5">{totalCount} bài</p>
+            <p className="text-xs font-medium text-muted-foreground">Tổng số lượt làm bài</p>
+            <p className="text-lg sm:text-xl font-bold font-mono tabular-nums text-foreground mt-0.5">{totalCount} bài</p>
           </div>
         </div>
 
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-card border border-border shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+        <div className="p-4 rounded-xl bg-card border border-border shadow-2xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
             <Trophy className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-[11px] sm:text-xs font-medium text-muted-foreground">Điểm cao nhất</p>
-            <p className="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+            <p className="text-xs font-medium text-muted-foreground">Điểm cao nhất</p>
+            <p className="text-lg sm:text-xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
               {maxScore > 0 ? `${maxScore}đ` : "—"}
             </p>
           </div>
         </div>
 
-        <div className="p-3.5 sm:p-4 rounded-2xl bg-card border border-border shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+        <div className="p-4 rounded-xl bg-card border border-border shadow-2xs flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
             <Target className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-[11px] sm:text-xs font-medium text-muted-foreground">Tỷ lệ đạt</p>
-            <p className="text-lg sm:text-xl font-bold text-foreground mt-0.5">
+            <p className="text-xs font-medium text-muted-foreground">Tỷ lệ đạt</p>
+            <p className="text-lg sm:text-xl font-bold font-mono tabular-nums text-foreground mt-0.5">
               {history.length > 0 ? `${passRate}%` : "—"}
             </p>
           </div>

@@ -450,8 +450,8 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
             <div className="space-y-2">
               <label className="text-sm font-medium text-foreground">Tải lên file Word (.docx)</label>
               <div className={cn(
-                "relative border-2 border-dashed rounded-2xl p-8 transition-colors flex flex-col items-center justify-center gap-4 text-center cursor-pointer",
-                file ? "border-[#4F7CFF] bg-[#4F7CFF]/5" : "border-border hover:border-primary/50 bg-secondary/40",
+                "relative border-2 border-dashed rounded-xl p-8 transition-colors flex flex-col items-center justify-center gap-4 text-center cursor-pointer",
+                file ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 bg-secondary/40",
                 loading && "opacity-50 pointer-events-none"
               )}>
                 <input 
@@ -465,18 +465,18 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
                 
                 {file ? (
                   <>
-                    <div className="w-14 h-14 rounded-full bg-[#4F7CFF]/20 flex items-center justify-center text-[#4F7CFF]">
-                      <FileText className="w-7 h-7" />
+                    <div className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+                      <FileText className="w-6 h-6" />
                     </div>
                     <div>
                       <p className="text-foreground font-semibold text-[15px] line-clamp-1 px-4">{file.name}</p>
-                      <p className="text-emerald-600 dark:text-[#10B981] font-medium text-xs mt-1">{(file.size / 1024).toFixed(1)} KB • Sẵn sàng đọc dữ liệu</p>
+                      <p className="text-emerald-600 dark:text-emerald-400 font-medium text-xs mt-1">{(file.size / 1024).toFixed(1)} KB • Sẵn sàng đọc dữ liệu</p>
                     </div>
                   </>
                 ) : (
                   <>
-                    <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center text-[#4F7CFF]">
-                      <Upload className="w-7 h-7" />
+                    <div className="w-12 h-12 rounded-xl bg-secondary border border-border flex items-center justify-center text-primary">
+                      <Upload className="w-6 h-6" />
                     </div>
                     <div>
                       <p className="text-foreground font-semibold text-[15px]">Kéo thả file vào đây hoặc bấm để chọn</p>
@@ -489,26 +489,26 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
 
             <div className="flex items-center justify-center gap-4">
               <div className="h-px bg-border flex-1"></div>
-              <span className="text-[11px] text-muted-foreground uppercase font-bold tracking-widest">HOẶC</span>
+              <span className="text-[11px] text-muted-foreground uppercase font-mono font-semibold tracking-widest">HOẶC</span>
               <div className="h-px bg-border flex-1"></div>
             </div>
 
             <button 
               onClick={handleManualText}
-              className="w-full py-3.5 rounded-xl border border-border text-foreground hover:bg-muted transition-all flex items-center justify-center gap-2 font-semibold"
+              className="w-full py-3 rounded-lg border border-border bg-card text-foreground hover:bg-secondary transition-colors flex items-center justify-center gap-2 text-sm font-medium cursor-pointer"
             >
               <Edit3 className="w-4 h-4" /> Soạn thảo thủ công
             </button>
 
             <button 
               onClick={() => setShowGuide(true)}
-              className="w-full py-2 text-[13px] text-[#4F7CFF] hover:text-[#6D91FF] transition-colors flex items-center justify-center gap-1.5 font-medium"
+              className="w-full py-2 text-[13px] text-primary hover:text-primary/80 transition-colors flex items-center justify-center gap-1.5 font-medium cursor-pointer"
             >
-              <HelpCircle className="w-4 h-4" /> View format guide
+              <HelpCircle className="w-4 h-4" /> Xem hướng dẫn định dạng
             </button>
 
             {error && (
-              <div className="text-[#EF4444] text-sm bg-[#EF4444]/10 border border-[#EF4444]/20 rounded-xl p-4 font-medium">
+              <div className="text-destructive text-sm bg-destructive/10 border border-destructive/20 rounded-lg p-3.5 font-medium">
                 {error}
               </div>
             )}
@@ -524,7 +524,7 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Nhập tên đề thi..."
-                  className="bg-card border border-border rounded-lg px-2.5 py-1 text-xs sm:text-sm font-semibold text-foreground flex-1 min-w-0 outline-none focus:ring-1 focus:ring-primary shadow-xs"
+                  className="bg-card border border-border rounded-lg px-2.5 py-1 text-xs sm:text-sm font-semibold text-foreground flex-1 min-w-0 outline-none focus:ring-1 focus:ring-primary shadow-2xs"
                 />
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -535,24 +535,24 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
                 <select
                   value={categoryId ?? ""}
                   onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : null)}
-                  className="bg-card border border-border text-foreground rounded-lg px-2.5 py-1 text-xs font-medium outline-none focus:ring-1 focus:ring-primary cursor-pointer max-w-[220px] truncate shadow-xs"
+                  className="bg-card border border-border text-foreground rounded-lg px-2.5 py-1 text-xs font-medium outline-none focus:ring-1 focus:ring-primary cursor-pointer max-w-[220px] truncate shadow-2xs"
                 >
                   <option value="">-- Chưa phân loại --</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      📂 {c.name}
+                      {c.name}
                     </option>
                   ))}
                 </select>
               </div>
             </div>
 
-            <div className="p-3 sm:p-4 bg-primary/10 border-b border-primary/20 text-xs sm:text-[13px] text-foreground/90 shrink-0 space-y-1">
+            <div className="p-3 sm:p-4 bg-secondary/40 border-b border-border text-xs sm:text-[13px] text-foreground/90 shrink-0 space-y-1">
               <p>
                 <strong>Hướng dẫn:</strong> Mỗi câu hỏi cách nhau <strong>1 dòng trống</strong>. Đáp án đúng đánh dấu bằng dấu <strong>*</strong> (ví dụ: <i>*A. Đáp án đúng</i>).
               </p>
               <p className="text-[11px] text-muted-foreground">
-                ✨ <strong>Hỗ trợ hình ảnh:</strong> Hình ảnh / sơ đồ từ file Word (.docx) được tự động trích xuất! Bạn cũng có thể dán link ảnh dạng <code>[IMAGE: https://...]</code> vào nội dung câu hỏi.
+                <strong>Hỗ trợ hình ảnh:</strong> Hình ảnh / sơ đồ từ file Word (.docx) được tự động trích xuất. Bạn cũng có thể dán link ảnh dạng <code>[IMAGE: https://...]</code> vào nội dung câu hỏi.
               </p>
             </div>
 
@@ -563,7 +563,7 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
                 onClick={() => setMobileTab('edit')}
                 className={cn(
                   "flex-1 py-1.5 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all",
-                  mobileTab === 'edit' ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
+                  mobileTab === 'edit' ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground"
                 )}
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -574,7 +574,7 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
                 onClick={() => setMobileTab('preview')}
                 className={cn(
                   "flex-1 py-1.5 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all",
-                  mobileTab === 'preview' ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
+                  mobileTab === 'preview' ? "bg-card text-foreground shadow-2xs" : "text-muted-foreground"
                 )}
               >
                 <span>Xem trước</span>
@@ -584,7 +584,7 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
               </button>
             </div>
             
-            <div className="flex-1 flex flex-col md:flex-row min-h-0 relative bg-secondary overflow-y-auto md:overflow-hidden">
+            <div className="flex-1 flex flex-col md:flex-row min-h-0 relative bg-secondary/40 overflow-y-auto md:overflow-hidden">
               {/* Left Column: Textarea */}
               <div className={cn(
                 "w-full md:w-1/2 p-4 md:p-5 flex-col border-b md:border-b-0 md:border-r border-border relative min-h-[300px] md:min-h-0 shrink-0",
@@ -593,12 +593,12 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
                 <textarea 
                   value={rawText}
                   onChange={(e) => setRawText(e.target.value)}
-                  placeholder="Paste your quiz content here..."
-                  className="flex-1 w-full bg-muted border border-border focus:border-[#4F7CFF] text-foreground rounded-xl p-4 md:p-5 outline-none transition-all resize-none font-mono text-[13px] md:text-sm leading-relaxed"
+                  placeholder="Dán hoặc nhập nội dung câu hỏi vào đây..."
+                  className="flex-1 w-full bg-card border border-border focus:border-primary text-foreground rounded-xl p-4 md:p-5 outline-none transition-colors resize-none font-mono text-[13px] md:text-sm leading-relaxed"
                   disabled={loading}
                 />
                 {error && (
-                  <div className="absolute bottom-8 left-8 right-8 text-[#EF4444] text-sm bg-card/90 border border-[#EF4444]/50 rounded-xl p-4 backdrop-blur-md shadow-2xl font-medium">
+                  <div className="absolute bottom-8 left-8 right-8 text-destructive text-sm bg-card border border-destructive/40 rounded-xl p-4 shadow-lg font-medium">
                     {error}
                   </div>
                 )}
@@ -609,9 +609,9 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
                 "w-full md:w-1/2 flex-col bg-card min-h-[400px] md:min-h-0 shrink-0",
                 mobileTab === 'preview' ? "flex" : "hidden md:flex"
               )}>
-                <div className="px-4 sm:px-5 py-2.5 sm:py-3 border-b border-border bg-muted/30 flex items-center justify-between shrink-0">
-                  <span className="font-semibold text-foreground text-xs sm:text-sm">Live Preview</span>
-                  <span className="px-2.5 py-0.5 bg-[#10B981]/10 text-[#10B981] text-xs font-bold rounded-full border border-[#10B981]/20 shadow-[0_0_10px_rgba(16,185,129,0.2)]">
+                <div className="px-4 sm:px-5 py-2.5 sm:py-3 border-b border-border bg-secondary/30 flex items-center justify-between shrink-0">
+                  <span className="font-semibold text-foreground text-xs sm:text-sm">Xem trước trực tiếp</span>
+                  <span className="px-2 py-0.5 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-mono font-semibold rounded-md border border-emerald-500/20 tabular-nums">
                     Đã nhận diện: {parsedQuestions.length} câu
                   </span>
                 </div>
@@ -619,22 +619,22 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
                   {parsedQuestions.length === 0 ? (
                     <div className="text-center text-muted-foreground py-10 flex flex-col items-center">
                       <HelpCircle className="w-10 h-10 mb-3 opacity-20" />
-                      <p>Chưa nhận diện được câu hỏi nào.<br/>Hãy bắt đầu gõ hoặc dán nội dung ở cột bên trái.</p>
+                      <p className="text-sm">Chưa nhận diện được câu hỏi nào.<br/>Hãy bắt đầu gõ hoặc dán nội dung ở cột bên trái.</p>
                     </div>
                   ) : parsedQuestions.map((q, idx) => {
                     const hasCorrect = q.options.some(o => o.isCorrect);
                     return (
-                      <div key={idx} className={cn("p-4 bg-muted border rounded-xl transition-all", hasCorrect ? "border-border" : "border-amber-500/50 shadow-[0_0_15px_rgba(245,158,11,0.1)]")}>
+                      <div key={idx} className={cn("p-4 bg-background border rounded-xl transition-colors", hasCorrect ? "border-border" : "border-amber-500/50")}>
                         <div className="text-sm font-semibold text-foreground mb-3 break-words">
-                          <span className="text-[#4F7CFF] mr-2">Câu {idx + 1}:</span>
+                          <span className="text-primary font-mono mr-2">Câu {idx + 1}:</span>
                           <FormattedText text={q.questionText} />
                         </div>
                         {q.questionImage && (
-                          <div className="mb-3 rounded-xl overflow-hidden border border-border bg-card/60 p-2 flex justify-center">
+                          <div className="mb-3 rounded-lg overflow-hidden border border-border bg-card p-2 flex justify-center">
                             <img
                               src={q.questionImage}
                               alt="Ảnh câu hỏi"
-                              className="max-h-52 max-w-full rounded-lg object-contain shadow-xs"
+                              className="max-h-52 max-w-full rounded-md object-contain"
                             />
                           </div>
                         )}
@@ -645,8 +645,8 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
                               className={cn(
                                 "text-[13px] px-3 py-2 rounded-lg border",
                                 opt.isCorrect 
-                                  ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-medium" 
-                                  : "bg-secondary border-border text-muted-foreground"
+                                  ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-400 font-medium" 
+                                  : "bg-secondary/50 border-border text-muted-foreground"
                               )}
                             >
                               <FormattedText text={cleanOptionPrefix(opt.text)} />
@@ -669,10 +669,10 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
         )}
 
         {/* Footer */}
-        <div className="p-5 border-t border-border flex gap-3 shrink-0 bg-card">
+        <div className="p-4 sm:p-5 border-t border-border flex gap-3 shrink-0 bg-card">
           <button 
             onClick={onClose}
-            className="flex-1 py-3.5 rounded-xl font-semibold text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
+            className="flex-1 py-2.5 rounded-lg border border-border font-medium text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
             disabled={loading}
           >
             Hủy
@@ -682,10 +682,10 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
             <button 
               onClick={handleExtractText}
               disabled={loading || !file || !title.trim()}
-              className="flex-[2] bg-[#4F7CFF] hover:bg-[#6D91FF] disabled:bg-muted disabled:text-muted-foreground text-white font-semibold py-3.5 rounded-xl transition-all shadow-[0_4px_12px_rgba(79,124,255,0.2)] hover:shadow-[0_6px_16px_rgba(79,124,255,0.3)] active:translate-y-0 disabled:shadow-none flex items-center justify-center gap-2"
+              className="flex-[2] bg-primary hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground text-primary-foreground font-semibold text-sm py-2.5 rounded-lg transition-colors shadow-2xs flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
-                <><Loader2 className="w-5 h-5 animate-spin" /> {loadingText || 'Đang xử lý...'}</>
+                <><Loader2 className="w-4 h-4 animate-spin" /> {loadingText || 'Đang xử lý...'}</>
               ) : (
                 'Tiếp tục'
               )}
@@ -694,10 +694,10 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
             <button 
               onClick={handleImportText}
               disabled={loading || !rawText.trim() || !title.trim()}
-              className="flex-[2] bg-[#10B981] hover:bg-emerald-400 disabled:bg-muted disabled:text-muted-foreground text-white font-bold py-3.5 rounded-xl transition-all shadow-[0_4px_12px_rgba(16,185,129,0.2)] hover:shadow-[0_6px_16px_rgba(16,185,129,0.3)] active:translate-y-0 disabled:shadow-none flex items-center justify-center gap-2"
+              className="flex-[2] bg-primary hover:bg-primary/90 disabled:bg-muted disabled:text-muted-foreground text-primary-foreground font-semibold text-sm py-2.5 rounded-lg transition-colors shadow-2xs flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
-                <><Loader2 className="w-5 h-5 animate-spin" /> Đang lưu...</>
+                <><Loader2 className="w-4 h-4 animate-spin" /> Đang lưu...</>
               ) : (
                 'Lưu đề thi'
               )}

@@ -105,7 +105,7 @@ export default function LandingPage() {
           
           {/* Brand Identity */}
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-7 h-7 rounded-lg bg-foreground text-background flex items-center justify-center font-mono font-bold text-xs tracking-tight">
+            <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-mono font-bold text-xs tracking-tight shadow-2xs">
               OQ
             </div>
             <div className="flex items-baseline gap-2">
@@ -113,7 +113,7 @@ export default function LandingPage() {
                 OpenQuiz
               </span>
               <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-secondary text-muted-foreground border border-border">
-                v2.6 • Open Academic
+                v2.6
               </span>
             </div>
           </Link>
@@ -154,7 +154,7 @@ export default function LandingPage() {
             {isAuthenticated ? (
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors shadow-2xs"
               >
                 <span>Bảng điều khiển</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -169,7 +169,7 @@ export default function LandingPage() {
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-foreground text-background hover:bg-foreground/90 text-xs font-medium transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-medium transition-colors shadow-2xs"
                 >
                   <span>Bắt đầu ôn thi</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -187,10 +187,9 @@ export default function LandingPage() {
             
             {/* Left Column: Editorial Headline + CTAs + Metrics */}
             <div className="lg:col-span-6 space-y-6 pt-2">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-secondary border border-border text-foreground text-xs font-mono">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                <span>HỆ THỐNG LUYỆN THI ĐẠI HỌC • OPENQUIZ 2026</span>
-              </div>
+              <p className="text-xs font-mono font-semibold uppercase tracking-widest text-primary">
+                OpenQuiz • Nền tảng luyện thi đại học mở
+              </p>
 
               <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-foreground leading-[1.12]">
                 Chuyển đổi đề cương Word thành phòng thi chuẩn xác trong 3 giây.
@@ -639,7 +638,7 @@ export default function LandingPage() {
       <footer className="mt-auto border-t border-border bg-card text-muted-foreground py-8 text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded-md bg-foreground text-background flex items-center justify-center font-mono font-bold text-[11px]">
+            <div className="w-6 h-6 rounded-md bg-primary text-primary-foreground flex items-center justify-center font-mono font-bold text-[11px] shadow-2xs">
               OQ
             </div>
             <span className="font-semibold text-foreground">OpenQuiz</span>

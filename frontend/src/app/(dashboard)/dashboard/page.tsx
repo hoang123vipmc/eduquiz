@@ -210,16 +210,15 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-12">
       
-      {/* Hero Section — 2026 Minimalist SaaS Header */}
+      {/* Hero Section */}
       <div className="relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-5 p-5 sm:p-6 rounded-xl bg-card border border-border shadow-2xs">
         <div className="relative z-10 max-w-xl">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-secondary border border-border text-[11px] font-mono font-medium text-foreground mb-2.5">
-            <Sparkles className="w-3 h-3 text-primary" />
-            <span>TRUNG TÂM ÔN LUYỆN • OPENQUIZ</span>
-          </div>
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-1.5">
+          <p className="text-[11px] font-mono font-semibold uppercase tracking-widest text-primary mb-1.5">
+            Tổng quan ôn luyện
+          </p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-1.5">
             Chào mừng trở lại, {user?.name ? (user.name.includes('@') ? user.name.split('@')[0] : user.name).replace(/^\w/, c => c.toUpperCase()) : 'Học viên'}
-          </h2>
+          </h1>
           <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed mb-4">
             Theo dõi tiến độ học tập, tra cứu lịch thi học kỳ và luyện tập với ngân hàng đề thi trắc nghiệm.
           </p>

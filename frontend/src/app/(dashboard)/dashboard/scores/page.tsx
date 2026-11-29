@@ -233,21 +233,21 @@ export default function ExamScoresPage() {
     <div className="space-y-6 sm:space-y-7 animate-in fade-in duration-300 pb-16">
       
       {/* Header Area */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-border/40">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-border">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
             <Award className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
                 Bảng điểm thi trắc nghiệm
               </h1>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                HUBT ITC Live
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-medium bg-secondary text-muted-foreground border border-border">
+                HUBT ITC
               </span>
             </div>
-            <p className="text-sm text-muted-foreground mt-0.5">
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
               Tra cứu điểm điều kiện (KT), điểm thi trắc nghiệm và điểm tổng kết học phần (HP) trực tiếp từ Nhà trường.
             </p>
           </div>
@@ -256,16 +256,16 @@ export default function ExamScoresPage() {
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <Link
             href="/dashboard/schedule"
-            className="px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+            className="px-3 py-2 rounded-lg border border-border bg-card hover:bg-secondary text-foreground text-xs font-medium flex items-center gap-1.5 transition-colors shadow-2xs"
           >
-            <CalendarCheck className="w-4 h-4 text-primary" />
+            <CalendarCheck className="w-3.5 h-3.5 text-primary" />
             <span>Xem Lịch thi</span>
           </Link>
 
           <button
             onClick={() => fetchScores(msvInput || savedMsv || "2823231208", true)}
             disabled={loading}
-            className="px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs disabled:opacity-50"
+            className="px-3 py-2 rounded-lg border border-border bg-card hover:bg-secondary text-foreground text-xs font-medium flex items-center gap-1.5 transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
             title="Làm mới dữ liệu từ máy chủ trường"
           >
             <RefreshCcw className={cn("w-3.5 h-3.5 text-muted-foreground", loading && "animate-spin")} />

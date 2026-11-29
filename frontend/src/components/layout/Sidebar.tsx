@@ -132,7 +132,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
           onClick={() => onClose?.()}
           className="flex items-center gap-2.5 group cursor-pointer"
         >
-          <div className="w-7 h-7 rounded-lg bg-foreground text-background flex items-center justify-center font-mono text-xs font-bold tracking-tight">
+          <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-mono text-xs font-bold tracking-tight shadow-2xs">
             OQ
           </div>
           <div className="flex items-baseline gap-1.5">

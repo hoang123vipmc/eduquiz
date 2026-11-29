@@ -218,40 +218,42 @@ export default function QuizResultPage() {
           
           <div className="mt-6 flex items-baseline justify-center gap-1">
             <span 
-              className="text-6xl sm:text-7xl font-black tracking-tight"
-              style={{ color: isPass ? '#10B981' : '#EF4444' }}
+              className={cn(
+                "text-6xl sm:text-7xl font-bold font-mono tabular-nums tracking-tight",
+                isPass ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+              )}
             >
               {result.score}
             </span>
-            <span className="text-2xl font-semibold text-muted-foreground">/100</span>
+            <span className="text-2xl font-mono font-semibold text-muted-foreground">/100</span>
           </div>
 
           <div className="mt-3 text-sm font-medium text-muted-foreground">
-            Độ chính xác: <span className="font-bold text-foreground">{result.accuracy}%</span>
+            Độ chính xác: <span className="font-mono font-semibold tabular-nums text-foreground">{result.accuracy}%</span>
           </div>
         </div>
 
         {/* Thống kê 4 ô chi tiết */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
-          <div className="p-3.5 sm:p-5 rounded-2xl bg-card border border-border/80 text-center space-y-1 shadow-2xs">
-            <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400 mx-auto mb-1.5" />
-            <p className="text-[11px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Đúng</p>
-            <p className="text-xl sm:text-2xl font-bold text-emerald-400">{result.correct_answers}</p>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <div className="p-4 sm:p-5 rounded-xl bg-card border border-border text-center space-y-1 shadow-2xs">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 mx-auto mb-1.5" />
+            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Đúng</p>
+            <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">{result.correct_answers}</p>
           </div>
-          <div className="p-3.5 sm:p-5 rounded-2xl bg-card border border-border/80 text-center space-y-1 shadow-2xs">
-            <XCircle className="w-5 h-5 sm:w-6 sm:h-6 text-rose-500 mx-auto mb-1.5" />
-            <p className="text-[11px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Sai</p>
-            <p className="text-xl sm:text-2xl font-bold text-rose-500">{result.wrong_answers}</p>
+          <div className="p-4 sm:p-5 rounded-xl bg-card border border-border text-center space-y-1 shadow-2xs">
+            <XCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 mx-auto mb-1.5" />
+            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Sai</p>
+            <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-rose-600 dark:text-rose-400">{result.wrong_answers}</p>
           </div>
-          <div className="p-3.5 sm:p-5 rounded-2xl bg-card border border-border/80 text-center space-y-1 shadow-2xs">
-            <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6 text-amber-500 mx-auto mb-1.5" />
-            <p className="text-[11px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Bỏ qua</p>
-            <p className="text-xl sm:text-2xl font-bold text-amber-500">{result.skipped_answers}</p>
+          <div className="p-4 sm:p-5 rounded-xl bg-card border border-border text-center space-y-1 shadow-2xs">
+            <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 mx-auto mb-1.5" />
+            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Bỏ qua</p>
+            <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">{result.skipped_answers}</p>
           </div>
-          <div className="p-3.5 sm:p-5 rounded-2xl bg-card border border-border/80 text-center space-y-1 shadow-2xs">
-            <Clock className="w-5 h-5 sm:w-6 sm:h-6 text-primary mx-auto mb-1.5" />
-            <p className="text-[11px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wider">Thời gian</p>
-            <p className="text-base sm:text-xl font-bold text-foreground">{formatTime(result.time_taken_seconds)}</p>
+          <div className="p-4 sm:p-5 rounded-xl bg-card border border-border text-center space-y-1 shadow-2xs">
+            <Clock className="w-5 h-5 text-primary mx-auto mb-1.5" />
+            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Thời gian</p>
+            <p className="text-base sm:text-xl font-bold font-mono tabular-nums text-foreground">{formatTime(result.time_taken_seconds)}</p>
           </div>
         </div>
 
@@ -505,8 +507,8 @@ export default function QuizResultPage() {
 
                     {/* Explanation if present */}
                     {q.explanation && (
-                      <div className="mt-4 p-3.5 rounded-xl bg-blue-500/5 border border-blue-500/20 text-xs text-blue-800 dark:text-blue-300 leading-relaxed">
-                        <span className="font-bold text-[#4F7CFF] block mb-1">Giải thích:</span>
+                      <div className="mt-4 p-3.5 rounded-lg bg-primary/5 border border-primary/20 text-xs text-foreground/90 leading-relaxed">
+                        <span className="font-semibold text-primary block mb-1">Giải thích:</span>
                         <FormattedText text={q.explanation} />
                       </div>
                     )}

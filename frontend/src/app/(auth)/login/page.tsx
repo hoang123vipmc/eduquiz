@@ -88,7 +88,7 @@ export default function LoginPage() {
       <div>
         {/* Mobile Brand Logo */}
         <Link href="/" className="md:hidden inline-flex items-center gap-2 mb-6">
-          <div className="w-7 h-7 rounded-lg bg-foreground text-background flex items-center justify-center font-mono font-bold text-xs">
+          <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-mono font-bold text-xs shadow-2xs">
             OQ
           </div>
           <span className="font-semibold text-lg tracking-tight text-foreground">OpenQuiz</span>

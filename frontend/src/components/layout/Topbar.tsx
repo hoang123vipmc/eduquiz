@@ -46,7 +46,7 @@ export function Topbar({ onOpenMobile }: TopbarProps) {
           onClick={() => router.push('/dashboard')}
           className="flex items-center gap-2 font-semibold text-foreground cursor-pointer"
         >
-          <div className="w-6 h-6 rounded-md bg-foreground text-background flex items-center justify-center text-[11px] font-mono font-bold">
+          <div className="w-6 h-6 rounded-md bg-primary text-primary-foreground flex items-center justify-center text-[11px] font-mono font-bold shadow-2xs">
             OQ
           </div>
           <span className="text-sm tracking-tight font-semibold text-foreground">OpenQuiz</span>

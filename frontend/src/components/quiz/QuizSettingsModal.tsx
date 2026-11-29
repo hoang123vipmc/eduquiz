@@ -193,7 +193,12 @@ export function QuizSettingsModal({ isOpen, onClose, onConfirm, quizId, quizTitl
                 >
                   {type === 'all' ? 'Tất cả' : `${type} câu`}
                   {type === '60' && (
-                    <span className="absolute -top-1.5 -right-1 bg-foreground text-background text-[9px] font-mono px-1 rounded font-semibold">
+                    <span className={cn(
+                      "absolute -top-2 -right-1 text-[9px] font-mono px-1.5 py-0.2 rounded font-semibold border shadow-2xs",
+                      questionCountType === '60'
+                        ? "bg-card text-primary border-primary/30"
+                        : "bg-accent text-accent-foreground border-primary/20"
+                    )}>
                       Chuẩn
                     </span>
                   )}
