@@ -27,9 +27,7 @@ export default function PrivacyPage() {
       <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-xs">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-mono font-bold text-xs shadow-2xs">
-              OQ
-            </div>
+            <img src="/icon.svg" alt="OpenQuiz" className="w-7 h-7 shrink-0" />
             <span className="font-semibold text-base tracking-tight">
               OpenQuiz
             </span>

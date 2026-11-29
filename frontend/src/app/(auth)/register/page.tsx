@@ -74,9 +74,7 @@ export default function RegisterPage() {
     <div className="w-full max-w-[400px] space-y-5 animate-in fade-in duration-200">
       <div>
         <Link href="/" className="md:hidden inline-flex items-center gap-2 mb-5">
-          <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-mono font-bold text-xs shadow-2xs">
-            OQ
-          </div>
+          <img src="/icon.svg" alt="OpenQuiz" className="w-7 h-7 shrink-0" />
           <span className="font-semibold text-lg tracking-tight text-foreground">OpenQuiz</span>
         </Link>
 

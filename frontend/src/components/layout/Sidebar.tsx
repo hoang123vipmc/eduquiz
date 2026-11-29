@@ -132,9 +132,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
           onClick={() => onClose?.()}
           className="flex items-center gap-2.5 group cursor-pointer"
         >
-          <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-mono text-xs font-bold tracking-tight shadow-2xs">
-            OQ
-          </div>
+          <img src="/icon.svg" alt="OpenQuiz" className="w-7 h-7 shrink-0" />
           <div className="flex items-baseline gap-1.5">
             <span className="font-semibold text-sm tracking-tight text-foreground">
               OpenQuiz

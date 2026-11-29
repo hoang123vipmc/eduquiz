@@ -15,9 +15,7 @@ export default function AuthLayout({
         {/* Top Brand Link */}
         <div>
           <Link href="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-8 h-8 bg-primary text-primary-foreground rounded-lg flex items-center justify-center font-mono font-bold text-xs shadow-2xs">
-              OQ
-            </div>
+            <img src="/icon.svg" alt="OpenQuiz" className="w-8 h-8 shrink-0" />
             <span className="text-base font-semibold tracking-tight text-foreground">
               OpenQuiz
             </span>

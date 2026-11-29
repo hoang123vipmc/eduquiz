@@ -105,9 +105,7 @@ export default function LandingPage() {
           
           {/* Brand Identity */}
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-7 h-7 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-mono font-bold text-xs tracking-tight shadow-2xs">
-              OQ
-            </div>
+            <img src="/icon.svg" alt="OpenQuiz" className="w-7 h-7 shrink-0" />
             <div className="flex items-baseline gap-2">
               <span className="font-semibold text-base tracking-tight text-foreground">
                 OpenQuiz
@@ -638,9 +636,7 @@ export default function LandingPage() {
       <footer className="mt-auto border-t border-border bg-card text-muted-foreground py-8 text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-6 h-6 rounded-md bg-primary text-primary-foreground flex items-center justify-center font-mono font-bold text-[11px] shadow-2xs">
-              OQ
-            </div>
+            <img src="/icon.svg" alt="OpenQuiz" className="w-6 h-6 shrink-0" />
             <span className="font-semibold text-foreground">OpenQuiz</span>
             <span>— Nền tảng ôn thi trắc nghiệm mở &amp; phi lợi nhuận.</span>
           </div>
