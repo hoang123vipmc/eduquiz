@@ -292,7 +292,7 @@ export default function HistoryPage() {
           </p>
           <button 
             onClick={() => router.push('/dashboard/quizzes')}
-            className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-5 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-xs"
+            className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-5 py-2.5 rounded-lg font-semibold text-sm transition-colors shadow-2xs"
           >
             Khám phá đề thi ngay
           </button>
@@ -487,14 +487,14 @@ export default function HistoryPage() {
                 <button 
                   onClick={() => setPage(p => Math.max(1, p - 1))}
                   disabled={page === 1 || loading}
-                  className="px-3 py-1.5 flex items-center gap-1 rounded-lg border border-border bg-card text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-xs font-semibold shadow-xs"
+                  className="px-3 py-1.5 flex items-center gap-1 rounded-lg border border-border bg-card text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-xs font-semibold shadow-2xs"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" /> Trước
                 </button>
                 <button 
                   onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                   disabled={page === totalPages || loading}
-                  className="px-3 py-1.5 flex items-center gap-1 rounded-lg border border-border bg-card text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-xs font-semibold shadow-xs"
+                  className="px-3 py-1.5 flex items-center gap-1 rounded-lg border border-border bg-card text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-xs font-semibold shadow-2xs"
                 >
                   Sau <ChevronRight className="w-3.5 h-3.5" />
                 </button>

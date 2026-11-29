@@ -511,7 +511,7 @@ export default function QuizzesPage() {
           </div>
           <button
             onClick={() => router.push('/dashboard/settings')}
-            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shrink-0 self-start sm:self-auto transition-colors shadow-xs"
+            className="px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shrink-0 self-start sm:self-auto transition-colors shadow-2xs"
           >
             Cài đặt MSV ngay
           </button>
@@ -562,7 +562,7 @@ export default function QuizzesPage() {
           ) : (
             <button 
               onClick={() => setShowImportModal(true)}
-              className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-5 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-sm"
+              className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-5 py-2.5 rounded-lg font-semibold text-sm transition-colors shadow-2xs"
             >
               <FileUp className="w-4 h-4" />
               <span>Tạo đề thi đầu tiên</span>
@@ -786,7 +786,7 @@ export default function QuizzesPage() {
                       </a>
 
                       <button 
-                        className="flex items-center gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-semibold shadow-xs hover:shadow-md transition-all active:scale-95 group/btn"
+                        className="flex items-center gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-semibold shadow-2xs transition-colors group/btn"
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedQuiz(quiz);

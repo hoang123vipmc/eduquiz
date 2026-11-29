@@ -394,7 +394,7 @@ export function QuizSettingsModal({ isOpen, onClose, onConfirm, quizId, quizTitl
         <div className="p-4 border-t border-border bg-secondary/20 shrink-0 space-y-2">
           <button 
             onClick={handleConfirm}
-            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold py-2.5 rounded-lg transition-all active:scale-[0.99] text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+            className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold py-2.5 rounded-lg transition-colors text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
           >
             <Play className="w-4 h-4 fill-current" />
             <span>{theme === 'itest' ? 'Vào phòng thi iTest' : 'Bắt đầu làm bài'}</span>

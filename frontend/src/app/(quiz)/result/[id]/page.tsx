@@ -153,7 +153,7 @@ export default function QuizResultPage() {
         </p>
         <button 
           onClick={() => router.push('/dashboard')}
-          className="flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-all active:scale-[0.98] shadow-sm"
+          className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-colors shadow-2xs"
         >
           <Home className="w-4 h-4" /> Về trang tổng quan
         </button>
@@ -267,7 +267,7 @@ export default function QuizResultPage() {
         <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 print:hidden">
           <button 
             onClick={() => router.push('/dashboard')}
-            className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-xl border border-border bg-card hover:bg-muted active:scale-[0.98] text-foreground font-semibold text-xs sm:text-sm transition-all shadow-xs"
+            className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2.5 sm:py-2.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground font-semibold text-xs sm:text-sm transition-colors shadow-2xs"
           >
             <Home className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Về trang chủ
           </button>
@@ -283,7 +283,7 @@ export default function QuizResultPage() {
               }).toString();
               router.push(`/play/${quizId}?${query}`);
             }}
-            className="flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-primary hover:bg-primary/90 active:scale-[0.98] text-primary-foreground font-semibold text-xs sm:text-sm transition-all shadow-md shadow-primary/20"
+            className="flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2.5 sm:py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs sm:text-sm transition-colors shadow-2xs shadow-primary/20"
           >
             <RefreshCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> 
             {result?.attempt?.mode === 'practice' ? 'Ôn tập lại từ đầu' : 'Thi lại từ đầu'}
@@ -291,7 +291,7 @@ export default function QuizResultPage() {
           <button 
             onClick={() => setShowSettingsModal(true)}
             title="Đổi chế độ làm bài (Ôn thi / Thi thử, xáo trộn câu hỏi...)"
-            className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-xl border border-border bg-card hover:bg-muted active:scale-[0.98] text-foreground font-semibold text-xs sm:text-sm transition-all shadow-xs"
+            className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2.5 sm:py-2.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground font-semibold text-xs sm:text-sm transition-colors shadow-2xs"
           >
             <Settings className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" /> Chế độ khác
           </button>
@@ -314,14 +314,14 @@ export default function QuizResultPage() {
           <button
             onClick={handlePrint}
             title="In hoặc lưu kết quả bài thi dưới dạng tệp PDF"
-            className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-xl border border-border bg-card hover:bg-muted active:scale-[0.98] text-foreground font-semibold text-xs sm:text-sm transition-all shadow-xs"
+            className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2.5 sm:py-2.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground font-semibold text-xs sm:text-sm transition-colors shadow-2xs"
           >
             <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-primary" /> In / PDF
           </button>
           <button
             onClick={handleShare}
             title="Chia sẻ kết quả bài thi"
-            className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-xl border border-border bg-card hover:bg-muted active:scale-[0.98] text-foreground font-semibold text-xs sm:text-sm transition-all shadow-xs"
+            className="flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2.5 sm:py-2.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground font-semibold text-xs sm:text-sm transition-colors shadow-2xs"
           >
             {copied ? (
               <>
@@ -615,7 +615,7 @@ export default function QuizResultPage() {
             <div className="flex items-center gap-2.5">
               <button
                 onClick={handleCopyLink}
-                className="flex-1 py-3 px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shadow-md active:scale-95 cursor-pointer"
+                className="flex-1 py-2.5 px-4 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors shadow-2xs cursor-pointer"
               >
                 {copied ? (
                   <><Check className="w-4 h-4 text-white" /> Đã sao chép liên kết!</>
@@ -625,7 +625,7 @@ export default function QuizResultPage() {
               </button>
               <button
                 onClick={handlePrint}
-                className="py-3 px-4 rounded-xl border border-border bg-card hover:bg-muted text-foreground font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="py-2.5 px-4 rounded-lg border border-border bg-card hover:bg-muted text-foreground font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Printer className="w-4 h-4" /> In thẻ
               </button>

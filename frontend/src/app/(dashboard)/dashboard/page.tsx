@@ -447,14 +447,14 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2 self-start md:self-center shrink-0 flex-wrap">
             <button
               onClick={() => router.push(`/dashboard/quizzes?search=${encodeURIComponent(nextExam.searchKeyword || nextExam.subject)}`)}
-              className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all active:scale-95"
+              className="px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow-2xs flex items-center gap-1.5 transition-colors"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>Ôn thi môn này ngay</span>
             </button>
             <button
               onClick={() => router.push('/dashboard/scores')}
-              className="px-3.5 py-2.5 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-2.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors"
               title="Tra cứu điểm thi trắc nghiệm & học phần"
             >
               <Award className="w-3.5 h-3.5 text-amber-500" />
@@ -462,7 +462,7 @@ export default function DashboardPage() {
             </button>
             <button
               onClick={() => router.push('/dashboard/schedule')}
-              className="px-3.5 py-2.5 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1 transition-colors"
+              className="px-3.5 py-2.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1 transition-colors"
             >
               <span>Xem lịch thi ({nextExam.total})</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -495,14 +495,14 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2.5 self-start sm:self-auto shrink-0">
             <button
               onClick={() => router.push('/dashboard/settings')}
-              className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-all active:scale-95"
+              className="px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow-2xs flex items-center gap-1.5 transition-colors"
             >
               <GraduationCap className="w-4 h-4" />
               <span>Cài đặt MSV ngay</span>
             </button>
             <button
               onClick={() => router.push('/dashboard/schedule')}
-              className="px-3.5 py-2.5 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1 transition-colors"
+              className="px-3.5 py-2.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1 transition-colors"
             >
               <span>Tra cứu nhanh</span>
               <ArrowRight className="w-3.5 h-3.5" />

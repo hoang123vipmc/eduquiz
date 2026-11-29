@@ -351,7 +351,7 @@ export default function MyQuizzesPage() {
 
           <button
             onClick={() => setShowImportModal(true)}
-            className="flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-sm hover:shadow-md active:scale-[0.98] shrink-0"
+            className="flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2.5 rounded-lg font-semibold text-sm transition-colors shadow-2xs shrink-0"
           >
             <FileUp className="w-4 h-4" />
             <span>Tạo / Import Đề thi</span>
@@ -527,7 +527,7 @@ export default function MyQuizzesPage() {
           ) : (
             <button
               onClick={() => setShowImportModal(true)}
-              className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-5 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-sm hover:shadow-md"
+              className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-5 py-2.5 rounded-lg font-semibold text-sm transition-colors shadow-2xs"
             >
               <FileUp className="w-4 h-4" />
               <span>Tải lên bộ đề đầu tiên</span>
@@ -724,7 +724,7 @@ export default function MyQuizzesPage() {
 
                       <button
                         onClick={(e) => { e.stopPropagation(); setSelectedQuiz(quiz); }}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs transition-all shadow-xs hover:shadow active:scale-[0.98]"
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs transition-colors shadow-2xs"
                       >
                         <span>Luyện tập</span>
                         <Play className="w-3 h-3 fill-current" />

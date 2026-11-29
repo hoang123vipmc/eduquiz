@@ -292,7 +292,7 @@ export default function ExamScoresPage() {
             <button
               type="submit"
               disabled={loading}
-              className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors shadow-xs disabled:opacity-50 flex items-center gap-1.5 justify-center flex-1 sm:flex-initial"
+              className="px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors shadow-2xs disabled:opacity-50 flex items-center gap-1.5 justify-center flex-1 sm:flex-initial"
             >
               {loading ? (
                 <>
@@ -312,7 +312,7 @@ export default function ExamScoresPage() {
                 type="button"
                 onClick={handleSaveDefault}
                 title="Lưu MSV này làm mặc định để tự động tải các lần sau"
-                className="px-3 py-2.5 rounded-xl border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground text-xs font-semibold flex items-center gap-1 transition-colors"
+                className="px-3 py-2.5 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground text-xs font-semibold flex items-center gap-1 transition-colors"
               >
                 <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                 <span className="hidden sm:inline">Lưu mặc định</span>
@@ -381,7 +381,7 @@ export default function ExamScoresPage() {
           <div className="flex items-center justify-center gap-2 pt-2 flex-wrap">
             <button
               onClick={() => fetchScores(msvInput || savedMsv || "2823231208", true)}
-              className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-xs flex items-center gap-1.5 hover:bg-primary/90 transition-colors"
+              className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold shadow-2xs flex items-center gap-1.5 hover:bg-primary/90 transition-colors"
             >
               <RefreshCcw className="w-3.5 h-3.5" /> Thử tải lại dữ liệu mới
             </button>
@@ -433,7 +433,7 @@ export default function ExamScoresPage() {
             <div className="flex items-center gap-2 self-start md:self-auto shrink-0 flex-wrap">
               <button
                 onClick={handlePrint}
-                className="px-3 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                className="px-3 py-2 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
                 title="In bảng điểm ra giấy hoặc lưu thành file PDF"
               >
                 <Printer className="w-3.5 h-3.5 text-muted-foreground" />
@@ -442,7 +442,7 @@ export default function ExamScoresPage() {
 
               <button
                 onClick={handleShare}
-                className="px-3 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                className="px-3 py-2 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
                 title="Chia sẻ hoặc sao chép liên kết"
               >
                 {copied ? (
@@ -705,7 +705,7 @@ export default function ExamScoresPage() {
 
             <Link
               href="/dashboard/quizzes"
-              className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold transition-colors self-start sm:self-auto shrink-0 shadow-2xs"
+              className="px-3.5 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold transition-colors self-start sm:self-auto shrink-0 shadow-2xs"
             >
               Kho đề ôn thi trắc nghiệm
             </Link>

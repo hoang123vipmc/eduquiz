@@ -206,7 +206,7 @@ export default function SettingsPage() {
                     {/* Primary Actions: Upload File & URL */}
                     <div className="flex-1 space-y-3 w-full">
                       <div>
-                        <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer shadow-xs transition-all active:scale-95">
+                        <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer shadow-2xs transition-colors">
                           <Upload className="w-4 h-4" />
                           <span>Tải ảnh từ máy tính</span>
                           <input 
@@ -334,7 +334,7 @@ export default function SettingsPage() {
                 <button 
                   type="submit" 
                   disabled={isUpdatingProfile || !name}
-                  className="bg-primary hover:bg-primary/90 active:scale-[0.98] text-primary-foreground font-semibold px-6 py-3 rounded-xl transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 shadow-sm"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-5 py-2.5 rounded-lg transition-colors disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 shadow-2xs"
                 >
                   {isUpdatingProfile ? <Loader2 className="w-5 h-5 animate-spin" /> : "Lưu thay đổi"}
                 </button>
@@ -401,7 +401,7 @@ export default function SettingsPage() {
                 <button 
                   type="submit" 
                   disabled={isChangingPassword || !currentPassword || !newPassword || !confirmPassword}
-                  className="bg-primary hover:bg-primary/90 active:scale-[0.98] text-primary-foreground font-semibold px-6 py-3 rounded-xl transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 shadow-sm"
+                  className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-5 py-2.5 rounded-lg transition-colors disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 shadow-2xs"
                 >
                   {isChangingPassword ? <Loader2 className="w-5 h-5 animate-spin" /> : "Đổi mật khẩu"}
                 </button>

@@ -434,7 +434,7 @@ export default function ExamSchedulePage() {
             <button
               type="submit"
               disabled={loading || !msvInput.trim()}
-              className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-5 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-xs disabled:opacity-50"
+              className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-5 py-2.5 rounded-lg font-semibold text-sm transition-colors shadow-2xs disabled:opacity-50"
             >
               {loading ? (
                 <RefreshCcw className="w-4 h-4 animate-spin" />
@@ -449,7 +449,7 @@ export default function ExamSchedulePage() {
                 type="button"
                 onClick={handleSaveDefault}
                 title="Lưu MSV này làm mặc định để tự động tải các lần sau"
-                className="px-3 py-2.5 rounded-xl border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground text-xs font-semibold flex items-center gap-1 transition-colors"
+                className="px-3 py-2.5 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground text-xs font-semibold flex items-center gap-1 transition-colors"
               >
                 <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                 <span className="hidden sm:inline">Lưu mặc định</span>
@@ -590,7 +590,7 @@ export default function ExamSchedulePage() {
           {activeTab === "scores" && data?.scores && data.scores.length > 0 && (
             <button
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold shadow-xs transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold shadow-2xs transition-colors"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>In bảng điểm</span>
@@ -600,7 +600,7 @@ export default function ExamSchedulePage() {
           {activeTab === "custom" && (
             <button
               onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow-xs"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow-2xs"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Thêm môn thi</span>
@@ -875,7 +875,7 @@ export default function ExamSchedulePage() {
 
                             <Link
                               href={`/dashboard/quizzes?search=${encodeURIComponent(item.searchKeyword || item.subject)}`}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-xs transition-all active:scale-95"
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow-2xs transition-colors"
                             >
                               <Play className="w-3.5 h-3.5 fill-current" />
                               <span>Luyện đề môn này</span>
@@ -932,7 +932,7 @@ export default function ExamSchedulePage() {
               <div className="flex items-center justify-center gap-2 pt-2 flex-wrap">
                 <button
                   onClick={() => fetchSchedule(msvInput || savedMsv || "2823231208", true)}
-                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-xs flex items-center gap-1.5 hover:bg-primary/90 transition-colors"
+                  className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold shadow-2xs flex items-center gap-1.5 hover:bg-primary/90 transition-colors"
                 >
                   <RefreshCcw className="w-3.5 h-3.5" /> Thử tải lại dữ liệu mới
                 </button>
@@ -984,7 +984,7 @@ export default function ExamSchedulePage() {
                 <div className="flex items-center gap-2 self-start md:self-auto shrink-0 flex-wrap">
                   <button
                     onClick={handlePrint}
-                    className="px-3 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                    className="px-3 py-2 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
                     title="In bảng điểm ra giấy hoặc lưu thành file PDF"
                   >
                     <Printer className="w-3.5 h-3.5 text-muted-foreground" />
@@ -993,7 +993,7 @@ export default function ExamSchedulePage() {
 
                   <button
                     onClick={handleShare}
-                    className="px-3 py-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
+                    className="px-3 py-2 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs"
                     title="Chia sẻ hoặc sao chép liên kết"
                   >
                     {copied ? (
@@ -1256,7 +1256,7 @@ export default function ExamSchedulePage() {
 
                 <Link
                   href="/dashboard/quizzes"
-                  className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold transition-colors self-start sm:self-auto shrink-0 shadow-2xs"
+                  className="px-3.5 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold transition-colors self-start sm:self-auto shrink-0 shadow-2xs"
                 >
                   Kho đề ôn thi trắc nghiệm
                 </Link>
@@ -1394,7 +1394,7 @@ export default function ExamSchedulePage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground font-semibold shadow-xs hover:bg-primary/90 transition-colors"
+                  className="px-4 py-2 rounded-lg bg-primary text-primary-foreground font-semibold shadow-2xs hover:bg-primary/90 transition-colors"
                 >
                   Lưu lịch thi
                 </button>

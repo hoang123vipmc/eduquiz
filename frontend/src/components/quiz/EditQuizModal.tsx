@@ -439,7 +439,7 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
                   type="button"
                   onClick={handleSave}
                   disabled={saving}
-                  className="flex items-center gap-1.5 px-4 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold transition-all disabled:opacity-70 shadow-sm"
+                  className="flex items-center gap-1.5 px-4 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold transition-colors disabled:opacity-70 shadow-2xs"
                 >
                   {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                   {saving ? "Đang lưu..." : "Lưu câu hỏi"}
@@ -885,7 +885,7 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
                     setAddError("");
                     setNewQuestion(blankQuestion());
                   }}
-                  className="flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold transition-all shadow-sm shrink-0"
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-sm font-semibold transition-colors shadow-2xs shrink-0"
                 >
                   <Plus className="w-4 h-4" />
                   <span className="hidden sm:inline">Thêm câu</span>
@@ -1101,7 +1101,7 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
                       type="button"
                       onClick={handleAddQuestion}
                       disabled={addingQuestion}
-                      className="flex items-center gap-1.5 px-4 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold disabled:opacity-70 shadow-sm"
+                      className="flex items-center gap-1.5 px-4 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold disabled:opacity-70 shadow-2xs"
                     >
                       {addingQuestion ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1409,7 +1409,7 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
             <button
               onClick={handleSaveMeta}
               disabled={savingMeta}
-              className="flex items-center gap-2 px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold transition-all disabled:opacity-70 shadow-sm"
+              className="flex items-center gap-2 px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-sm font-semibold transition-colors disabled:opacity-70 shadow-2xs"
             >
               {savingMeta ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

@@ -452,7 +452,7 @@ export default function QuestionBankPage() {
                 onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page === 1 || loading}
                 aria-label="Trang trước"
-                className="px-3 py-1.5 flex items-center gap-1 rounded-lg border border-border bg-card text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-xs font-semibold shadow-xs"
+                className="px-3 py-1.5 flex items-center gap-1 rounded-lg border border-border bg-card text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-xs font-semibold shadow-2xs"
               >
                 <ChevronLeft className="w-3.5 h-3.5" /> Trước
               </button>
@@ -460,7 +460,7 @@ export default function QuestionBankPage() {
                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages || loading}
                 aria-label="Trang tiếp theo"
-                className="px-3 py-1.5 flex items-center gap-1 rounded-lg border border-border bg-card text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-xs font-semibold shadow-xs"
+                className="px-3 py-1.5 flex items-center gap-1 rounded-lg border border-border bg-card text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-xs font-semibold shadow-2xs"
               >
                 Sau <ChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -589,7 +589,7 @@ export default function QuestionBankPage() {
 
               <button
                 onClick={() => setActiveQuestion(null)}
-                className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-semibold text-xs hover:bg-primary/90 transition-all shadow-xs"
+                className="px-5 py-2 rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:bg-primary/90 transition-colors shadow-2xs"
               >
                 Đóng
               </button>

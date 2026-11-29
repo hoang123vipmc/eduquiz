@@ -91,7 +91,7 @@ function ConfirmModal({
           </button>
           <button onClick={onConfirm} disabled={loading}
             className={cn("px-4 py-2 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] flex items-center gap-2 disabled:opacity-60",
-              danger ? "bg-rose-500 hover:bg-rose-600 text-white" : "bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm")}>
+              danger ? "bg-rose-500 hover:bg-rose-600 text-white" : "bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs")}>
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             {confirmLabel}
           </button>
@@ -587,7 +587,7 @@ export default function AdminPage() {
                   {/* Reset password */}
                   <button
                     onClick={() => { setResetPwdModal(selectedUser.user); setNewPassword(""); setPwdMsg(null); }}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-sm font-semibold transition-all active:scale-[0.98]"
+                    className="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-sm font-semibold transition-colors"
                   >
                     <KeyRound className="w-4 h-4 text-amber-500" /> Đặt lại mật khẩu
                   </button>
@@ -677,7 +677,7 @@ export default function AdminPage() {
                   Hủy
                 </button>
                 <button type="submit" disabled={pwdLoading || !newPassword}
-                  className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 flex items-center gap-2 shadow-sm">
+                  className="px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold transition-colors disabled:opacity-60 flex items-center gap-2 shadow-2xs">
                   {pwdLoading && <Loader2 className="w-4 h-4 animate-spin" />}
                   Xác nhận
                 </button>

@@ -63,7 +63,7 @@ function AuthCallbackContent() {
         <p className="text-sm text-muted-foreground leading-relaxed">{error}</p>
         <button
           onClick={() => router.replace("/login")}
-          className="w-full py-2.5 px-4 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-all"
+          className="w-full py-2.5 px-4 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-colors"
         >
           Quay lại trang Đăng nhập
         </button>

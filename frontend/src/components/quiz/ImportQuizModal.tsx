@@ -388,7 +388,7 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
 
                 <div className="flex-1 space-y-2">
                   <div>
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer shadow-xs transition-all active:scale-95">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold cursor-pointer shadow-2xs transition-colors">
                       <Upload className="w-3.5 h-3.5" />
                       <span>Tải ảnh từ máy tính</span>
                       <input 

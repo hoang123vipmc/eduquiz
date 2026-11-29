@@ -132,7 +132,7 @@ export function DonateFloatingButton() {
       <div className="fixed bottom-20 md:bottom-5 right-3 md:right-5 z-40">
         <button
           onClick={() => setIsOpen(true)}
-          className="group flex items-center gap-2 px-3 py-2 rounded-lg bg-card hover:bg-secondary text-foreground border border-border shadow-md transition-all cursor-pointer"
+          className="group flex items-center gap-2 px-3 py-2 rounded-lg bg-card hover:bg-secondary text-foreground border border-border shadow-2xs transition-colors cursor-pointer"
           title="Ủng hộ quỹ duy trì máy chủ OpenQuiz"
         >
           <Coffee className="w-3.5 h-3.5 text-primary" />

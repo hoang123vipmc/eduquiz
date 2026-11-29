@@ -163,7 +163,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
             onClose?.();
             router.push('/dashboard/my-quizzes');
           }}
-          className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs transition-all active:scale-[0.99] cursor-pointer group"
+          className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs transition-colors cursor-pointer group"
         >
           <span className="flex items-center gap-2 font-medium text-[13px]">
             <Plus className="w-4 h-4 stroke-[2.2]" />
