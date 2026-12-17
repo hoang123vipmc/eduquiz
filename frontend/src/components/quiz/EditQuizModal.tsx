@@ -150,7 +150,10 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
 
   const startEdit = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setDraft({ ...question });
+    setDraft({
+      ...question,
+      options: question.options.map((o) => ({ ...o })),
+    });
     setEditing(true);
     setExpanded(true);
     setError("");
@@ -357,9 +360,14 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                    Các lựa chọn
-                  </label>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                      Các lựa chọn
+                    </label>
+                    <span className="text-[11px] text-muted-foreground">
+                      (bấm vòng tròn để đổi đáp án đúng)
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() =>
@@ -391,12 +399,24 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
                       >
                         {opt.is_correct && <Check className="w-3 h-3" />}
                       </button>
-                      <input
-                        value={opt.text}
-                        onChange={(e) => handleOptionChange(oi, "text", e.target.value)}
-                        className="flex-1 bg-background border border-border/80 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20"
-                        placeholder={`Lựa chọn ${oi + 1}`}
-                      />
+                      <div className="relative flex-1 flex items-center">
+                        <input
+                          value={opt.text}
+                          onChange={(e) => handleOptionChange(oi, "text", e.target.value)}
+                          className={cn(
+                            "w-full border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-colors",
+                            opt.is_correct
+                              ? "border-emerald-500/70 bg-emerald-50/70 dark:bg-emerald-950/30 font-medium text-emerald-950 dark:text-emerald-100 pr-24"
+                              : "bg-background border-border/80"
+                          )}
+                          placeholder={`Lựa chọn ${oi + 1}`}
+                        />
+                        {opt.is_correct && (
+                          <span className="pointer-events-none absolute right-2.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/60 px-1.5 py-0.5 rounded">
+                            Đáp án đúng
+                          </span>
+                        )}
+                      </div>
                       {draft.options.length > 2 && (
                         <button
                           type="button"

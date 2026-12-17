@@ -18,8 +18,8 @@ class QuestionController extends Controller
 
         // ── Security: Private quiz questions only visible to owner or admin ─────────────
         if ($quiz->visibility === 'private') {
-            $authUser = $request->user();
-            if (!$authUser || ($authUser->id !== $quiz->user_id && $authUser->role !== 'admin')) {
+            $authUser = $request->user() ?? $request->user('sanctum');
+            if (!$authUser || ((int) $authUser->id !== (int) $quiz->user_id && $authUser->role !== 'admin' && !$authUser->isOwnerOrSuperAdmin())) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Không có quyền truy cập đề thi này.',
@@ -42,7 +42,8 @@ class QuestionController extends Controller
         $quiz = Quiz::findOrFail($quizId);
 
         // ── Security: Only quiz owner or admin may add questions ─────────────────────
-        if ($quiz->user_id !== $request->user()->id && $request->user()->role !== 'admin') {
+        $authUser = $request->user();
+        if ((int) $quiz->user_id !== (int) $authUser->id && $authUser->role !== 'admin' && !$authUser->isOwnerOrSuperAdmin()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Bạn không có quyền thêm câu hỏi vào đề thi này.',
@@ -141,7 +142,8 @@ class QuestionController extends Controller
     {
         $question = Question::with('quiz')->findOrFail($id);
 
-        if ($question->quiz->user_id !== $request->user()->id && $request->user()->role !== 'admin') {
+        $authUser = $request->user();
+        if ((int) $question->quiz->user_id !== (int) $authUser->id && $authUser->role !== 'admin' && !$authUser->isOwnerOrSuperAdmin()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Bạn không có quyền chỉnh sửa câu hỏi này.',
@@ -209,7 +211,8 @@ class QuestionController extends Controller
     {
         $question = Question::with('quiz')->findOrFail($id);
 
-        if ($question->quiz->user_id !== $request->user()->id && $request->user()->role !== 'admin') {
+        $authUser = $request->user();
+        if ((int) $question->quiz->user_id !== (int) $authUser->id && $authUser->role !== 'admin' && !$authUser->isOwnerOrSuperAdmin()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Bạn không có quyền xóa câu hỏi này.',
