@@ -133,13 +133,13 @@ export default function LandingPage() {
           </nav>
 
           {/* Right Action Controls */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {mounted && (
               <button
                 type="button"
                 onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
                 aria-label="Chuyển đổi giao diện sáng/tối"
-                className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+                className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer shrink-0"
               >
                 {resolvedTheme === "dark" ? (
                   <Sun className="w-4 h-4 text-foreground" />
@@ -152,7 +152,7 @@ export default function LandingPage() {
             {isAuthenticated ? (
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors shadow-2xs whitespace-nowrap shrink-0"
               >
                 <span>Bảng điều khiển</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -161,13 +161,13 @@ export default function LandingPage() {
               <>
                 <Link
                   href="/login"
-                  className="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                  className="px-2 sm:px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap shrink-0"
                 >
                   Đăng nhập
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-medium transition-colors shadow-2xs"
+                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-medium transition-colors shadow-2xs whitespace-nowrap shrink-0"
                 >
                   <span>Bắt đầu ôn thi</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -290,9 +290,10 @@ export default function LandingPage() {
                   className={cn(
                     "p-5 sm:p-6 transition-colors",
                     demoTheme === "itest"
-                      ? "bg-[#faf9f5] dark:bg-[#14171f] font-serif text-[#18181b] dark:text-[#f4f4f5]"
+                      ? "bg-[#faf9f5] dark:bg-[#14171f] text-[#18181b] dark:text-[#f4f4f5]"
                       : "bg-card font-sans text-foreground"
                   )}
+                  style={demoTheme === "itest" ? { fontFamily: '"Times New Roman", Times, serif' } : undefined}
                 >
                   {/* Meta Header */}
                   <div className="flex items-center justify-between text-xs mb-3 pb-2.5 border-b border-border">
@@ -335,11 +336,13 @@ export default function LandingPage() {
                       }
 
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={idx}
                           onClick={() => handleSelectOption(idx)}
+                          disabled={isAnswered}
                           className={cn(
-                            "flex items-start gap-3 p-3 rounded-lg border transition-colors cursor-pointer select-none",
+                            "w-full text-left flex items-start gap-3 p-3 rounded-lg border transition-colors cursor-pointer select-none disabled:cursor-default",
                             optionStyle
                           )}
                         >
@@ -364,7 +367,7 @@ export default function LandingPage() {
                           <div className="flex-1 text-xs sm:text-[13px] leading-relaxed">
                             {opt.text}
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -535,7 +538,7 @@ export default function LandingPage() {
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-border bg-card">
-            <table className="w-full text-left text-xs sm:text-sm border-collapse">
+            <table className="w-full min-w-[540px] text-left text-xs sm:text-sm border-collapse">
               <thead>
                 <tr className="border-b border-border bg-secondary/50 text-muted-foreground">
                   <th className="p-4 font-semibold text-xs w-[44%]">Tiêu chí đánh giá</th>

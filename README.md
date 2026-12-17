@@ -1,4 +1,4 @@
-﻿<h1 align="center">OpenQuiz</h1>
+<h1 align="center">OpenQuiz</h1>
 
 <p align="center">
   <strong>Nền tảng luyện thi trắc nghiệm phi lợi nhuận dành cho sinh viên Việt Nam</strong><br/>
@@ -10,7 +10,7 @@
     <img src="https://img.shields.io/badge/Live%20Demo-openquiz--free.vercel.app-0b57d0?style=for-the-badge&logo=vercel" alt="Live Demo" />
   </a>
   <img src="https://img.shields.io/badge/Next.js-15-black?style=for-the-badge&logo=next.js" alt="Next.js 15" />
-  <img src="https://img.shields.io/badge/Laravel-11-FF2D20?style=for-the-badge&logo=laravel" alt="Laravel 11" />
+  <img src="https://img.shields.io/badge/Laravel-13-FF2D20?style=for-the-badge&logo=laravel" alt="Laravel 13" />
   <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript" alt="TypeScript 5" />
 </p>
 
@@ -41,7 +41,7 @@
 - **Recharts** — Data visualization for statistics
 
 ### Backend
-- **Laravel 11** (PHP 8.2+) — RESTful API
+- **Laravel 13** (PHP 8.3+) — RESTful API
 - **Laravel Sanctum** — Bearer token authentication
 - **Laravel Socialite** — Google OAuth 2.0
 - **MySQL / PostgreSQL / SQLite** — Flexible DB support
@@ -56,7 +56,7 @@
 
 ### Yêu cầu
 - Node.js >= 18, npm >= 9
-- PHP >= 8.2, Composer
+- PHP >= 8.3, Composer
 - MySQL / PostgreSQL hoặc SQLite
 
 ### Frontend
@@ -93,7 +93,7 @@ php artisan serve
 │   │   └── lib/       # Utils & API client
 │   └── public/        # Static assets
 │
-├── backend/           # Laravel 11 REST API
+├── backend/           # Laravel 13 REST API
 │   ├── app/
 │   │   ├── Http/Controllers/
 │   │   ├── Http/Middleware/

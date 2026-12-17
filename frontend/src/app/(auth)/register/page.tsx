@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/store/authStore";
+import axios from "axios";
 import api from "@/lib/axios";
 import { GraduationCap, Info } from "lucide-react";
 
@@ -54,13 +55,20 @@ export default function RegisterPage() {
         }
         router.push(redirectTarget);
       }
-    } catch (err: any) {
-      if (err.response?.data?.errors) {
-        const firstErrorKey = Object.keys(err.response.data.errors)[0];
-        setError(err.response.data.errors[firstErrorKey][0]);
-      } else if (err.response?.data?.message) {
-        setError(err.response.data.message);
-      } else if (err.message) {
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err)) {
+        const resData = err.response?.data as { errors?: Record<string, string[]>; message?: string } | undefined;
+        if (resData?.errors) {
+          const firstErrorKey = Object.keys(resData.errors)[0];
+          setError(resData.errors[firstErrorKey][0]);
+        } else if (resData?.message) {
+          setError(resData.message);
+        } else if (err.message) {
+          setError(`Lỗi kết nối: ${err.message}. Vui lòng kiểm tra lại cấu hình API.`);
+        } else {
+          setError("Đăng ký thất bại. Vui lòng kiểm tra lại thông tin.");
+        }
+      } else if (err instanceof Error) {
         setError(`Lỗi kết nối: ${err.message}. Vui lòng kiểm tra lại cấu hình API.`);
       } else {
         setError("Đăng ký thất bại. Vui lòng kiểm tra lại thông tin.");
@@ -93,9 +101,12 @@ export default function RegisterPage() {
         
         <div className="space-y-3">
           <div>
-            <label className="block text-xs font-medium mb-1 text-foreground">Họ và tên</label>
+            <label htmlFor="register-name" className="block text-xs font-medium mb-1 text-foreground">Họ và tên</label>
             <Input
+              id="register-name"
+              name="name"
               type="text"
+              autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Nguyễn Văn A"
@@ -103,9 +114,12 @@ export default function RegisterPage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium mb-1 text-foreground">Email</label>
+            <label htmlFor="register-email" className="block text-xs font-medium mb-1 text-foreground">Email</label>
             <Input
+              id="register-email"
+              name="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nhapemail@example.com"
@@ -114,9 +128,12 @@ export default function RegisterPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium mb-1 text-foreground">Mật khẩu</label>
+              <label htmlFor="register-password" className="block text-xs font-medium mb-1 text-foreground">Mật khẩu</label>
               <Input
+                id="register-password"
+                name="password"
                 type="password"
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Tối thiểu 8 ký tự"
@@ -125,9 +142,12 @@ export default function RegisterPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1 text-foreground">Xác nhận</label>
+              <label htmlFor="register-password-confirmation" className="block text-xs font-medium mb-1 text-foreground">Xác nhận</label>
               <Input
+                id="register-password-confirmation"
+                name="password_confirmation"
                 type="password"
+                autoComplete="new-password"
                 value={passwordConfirmation}
                 onChange={(e) => setPasswordConfirmation(e.target.value)}
                 placeholder="Nhập lại mật khẩu"
@@ -141,12 +161,15 @@ export default function RegisterPage() {
           <div className="rounded-lg border border-border bg-secondary/40 p-3.5 space-y-2">
             <div className="flex items-center gap-1.5">
               <GraduationCap className="w-3.5 h-3.5 text-primary shrink-0" />
-              <label className="block text-xs font-semibold text-foreground">
+              <label htmlFor="register-student-id" className="block text-xs font-semibold text-foreground">
                 Mã sinh viên HUBT <span className="font-normal text-muted-foreground">(Tùy chọn)</span>
               </label>
             </div>
             <Input
+              id="register-student-id"
+              name="student_id"
               type="text"
+              autoComplete="off"
               value={studentId}
               onChange={(e) => setStudentId(e.target.value)}
               placeholder="Ví dụ: 2823231208"

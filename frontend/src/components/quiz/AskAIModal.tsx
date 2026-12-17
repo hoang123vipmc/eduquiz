@@ -7,7 +7,17 @@ import { cn } from "@/lib/utils";
 interface Option {
   id: number;
   option_text: string;
-  is_correct?: any;
+  is_correct?: boolean | number | string;
+}
+
+interface SavedTipItem {
+  id: number;
+  quizTitle: string;
+  questionText: string;
+  correctOptionText?: string;
+  mode: AIMode;
+  content: string;
+  savedAt: string;
 }
 
 export type AIMode = "explain" | "debate" | "mnemonic";
@@ -133,9 +143,9 @@ export function AskAIModal({
       const txt = json.data?.text || "";
       if (!txt) throw new Error("AI không trả về kết quả.");
       setResponse(txt);
-    } catch (err: any) {
-      if (err.name === "AbortError") return;
-      setError(err.message || "Lỗi không xác định.");
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === "AbortError") return;
+      setError(err instanceof Error ? err.message : "Lỗi không xác định.");
     } finally {
       setLoading(false);
     }
@@ -164,8 +174,8 @@ export function AskAIModal({
 
   const handleSaveTip = () => {
     try {
-      const existing = JSON.parse(localStorage.getItem("eduquiz_saved_tips") || "[]");
-      const newTip = {
+      const existing = JSON.parse(localStorage.getItem("eduquiz_saved_tips") || "[]") as SavedTipItem[];
+      const newTip: SavedTipItem = {
         id: Date.now(),
         quizTitle: quizTitle || "Chung",
         questionText,
@@ -174,7 +184,7 @@ export function AskAIModal({
         content: response,
         savedAt: new Date().toLocaleDateString("vi-VN"),
       };
-      const filtered = existing.filter((item: any) => item.questionText !== questionText || item.mode !== mode);
+      const filtered = existing.filter((item) => item.questionText !== questionText || item.mode !== mode);
       localStorage.setItem("eduquiz_saved_tips", JSON.stringify([newTip, ...filtered]));
       setTipSaved(true);
       setTimeout(() => setTipSaved(false), 2500);
@@ -213,7 +223,7 @@ export function AskAIModal({
               <div className="flex items-center gap-2">
                 <h2 className="font-semibold text-foreground text-sm leading-tight">Trợ lý phân tích AI</h2>
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-secondary text-muted-foreground border border-border">
-                  Gemini 2.5
+                  Gemini AI
                 </span>
               </div>
               <p className="text-[11px] text-muted-foreground mt-0.5">Giải thích chuyên sâu, tạo từ khóa ghi nhớ và đối chiếu đề</p>

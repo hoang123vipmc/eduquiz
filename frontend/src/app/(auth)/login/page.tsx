@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/store/authStore";
+import axios from "axios";
 import api from "@/lib/axios";
 import { Sparkles } from "lucide-react";
 
@@ -16,6 +17,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showForgotNote, setShowForgotNote] = useState(false);
   const [redirectUrl, setRedirectUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,13 +52,20 @@ export default function LoginPage() {
         sessionStorage.removeItem("auth_redirect");
         router.push(target);
       }
-    } catch (err: any) {
-      if (err.response?.data?.errors) {
-        const firstErrorKey = Object.keys(err.response.data.errors)[0];
-        setError(err.response.data.errors[firstErrorKey][0]);
-      } else if (err.response?.data?.message) {
-        setError(err.response.data.message);
-      } else if (err.message) {
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err)) {
+        const resData = err.response?.data as { errors?: Record<string, string[]>; message?: string } | undefined;
+        if (resData?.errors) {
+          const firstErrorKey = Object.keys(resData.errors)[0];
+          setError(resData.errors[firstErrorKey][0]);
+        } else if (resData?.message) {
+          setError(resData.message);
+        } else if (err.message) {
+          setError(`Lỗi kết nối: ${err.message}. Vui lòng kiểm tra lại cấu hình API.`);
+        } else {
+          setError("Đăng nhập thất bại. Vui lòng kiểm tra lại email hoặc mật khẩu.");
+        }
+      } else if (err instanceof Error) {
         setError(`Lỗi kết nối: ${err.message}. Vui lòng kiểm tra lại cấu hình API.`);
       } else {
         setError("Đăng nhập thất bại. Vui lòng kiểm tra lại email hoặc mật khẩu.");
@@ -119,9 +128,12 @@ export default function LoginPage() {
         
         <div className="space-y-3.5">
           <div className="space-y-1.5">
-            <label className="block text-xs font-medium text-foreground">Địa chỉ Email</label>
+            <label htmlFor="login-email" className="block text-xs font-medium text-foreground">Địa chỉ Email</label>
             <Input
+              id="login-email"
+              name="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
@@ -130,18 +142,34 @@ export default function LoginPage() {
           </div>
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="block text-xs font-medium text-foreground">Mật khẩu</label>
-              <Link href="#" className="text-xs text-primary hover:underline font-medium">
+              <label htmlFor="login-password" className="block text-xs font-medium text-foreground">Mật khẩu</label>
+              <button
+                type="button"
+                onClick={() => setShowForgotNote((v) => !v)}
+                className="text-xs text-primary hover:underline font-medium cursor-pointer"
+              >
                 Quên mật khẩu?
-              </Link>
+              </button>
             </div>
             <Input
+              id="login-password"
+              name="password"
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
               required
             />
+            {showForgotNote && (
+              <p className="p-2.5 rounded-lg bg-secondary/60 border border-border text-xs text-muted-foreground leading-relaxed">
+                Để đặt lại mật khẩu, vui lòng đăng nhập bằng Google hoặc liên hệ{" "}
+                <a href="mailto:contact.openquiz@gmail.com" className="text-primary font-medium hover:underline">
+                  contact.openquiz@gmail.com
+                </a>
+                .
+              </p>
+            )}
           </div>
         </div>
 
