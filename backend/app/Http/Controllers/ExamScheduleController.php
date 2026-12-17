@@ -167,7 +167,7 @@ class ExamScheduleController extends Controller
             }
 
             preg_match_all('/<tr[^>]*>(.*?)<\/tr>/is', $tbodyHtml, $rows);
-            $now = Carbon::now();
+            $now = Carbon::now('Asia/Ho_Chi_Minh');
 
             if (!empty($rows[1])) {
                 foreach ($rows[1] as $rHtml) {
@@ -308,7 +308,7 @@ class ExamScheduleController extends Controller
             preg_match_all('/<tr[^>]*>(.*?)<\/tr>/is', $tbodyHtml, $rows);
             $schedules = [];
             $studentInfo = null;
-            $now = Carbon::now();
+            $now = Carbon::now('Asia/Ho_Chi_Minh');
 
             if (!empty($rows[1])) {
                 foreach ($rows[1] as $rowHtml) {
@@ -326,28 +326,26 @@ class ExamScheduleController extends Controller
                         if (!empty($itemDateStr)) {
                             $parts = explode('/', $itemDateStr);
                             if (count($parts) === 3) {
-                                $timeParts = explode('h', strtolower($itemTimeStr));
+                                $timeParts = explode('h', str_replace(':', 'h', strtolower($itemTimeStr)));
                                 $h = (int) ($timeParts[0] ?? 8);
                                 $m = (int) ($timeParts[1] ?? 0);
 
                                 try {
-                                    $examDt = Carbon::create((int)$parts[2], (int)$parts[1], (int)$parts[0], $h, $m);
-                                    if ($examDt->isPast() && $examDt->diffInHours($now) > 4) {
+                                    $examDt = Carbon::create((int)$parts[2], (int)$parts[1], (int)$parts[0], $h, $m, 0, 'Asia/Ho_Chi_Minh');
+                                    $dayDiff = (int) $now->copy()->startOfDay()->diffInDays($examDt->copy()->startOfDay(), false);
+
+                                    if ($dayDiff < 0 || ($dayDiff === 0 && $examDt->lt($now) && $examDt->diffInHours($now) > 4)) {
                                         $status = 'passed';
                                         $countdownText = 'Đã thi xong';
-                                    } elseif ($examDt->isToday()) {
+                                    } elseif ($dayDiff === 0) {
                                         $status = 'today';
                                         $countdownText = 'Hôm nay thi!';
+                                    } elseif ($dayDiff === 1) {
+                                        $status = 'upcoming';
+                                        $countdownText = 'Ngày mai thi';
                                     } else {
-                                        $days = $now->diffInDays($examDt, false);
-                                        if ($days == 1) {
-                                            $countdownText = 'Ngày mai thi';
-                                        } elseif ($days > 1) {
-                                            $countdownText = "Còn {$days} ngày";
-                                        } else {
-                                            $countdownText = 'Đã qua';
-                                            $status = 'passed';
-                                        }
+                                        $status = 'upcoming';
+                                        $countdownText = "Còn {$dayDiff} ngày";
                                     }
                                 } catch (\Exception $e) {}
                             }

@@ -126,8 +126,8 @@ class AttemptController extends Controller
         $request->attributes->set('quiz_owner_id', $attempt->quiz->user_id);
 
         if ($attempt->remaining_time !== null) {
-            // Tính toán lại thời gian
-            $elapsed = now()->diffInSeconds($attempt->started_at);
+            // Tính toán lại thời gian (Carbon 3: start->diffInSeconds(now()) trả về số dương)
+            $elapsed = (int) max(0, $attempt->started_at->diffInSeconds(now()));
             $totalSeconds = $attempt->quiz->duration_minutes * 60;
             $remaining = max(0, $totalSeconds - $elapsed);
             
@@ -153,7 +153,7 @@ class AttemptController extends Controller
                 'attempt_id' => $attempt->id,
                 'mode' => $attempt->mode,
                 'remaining_time' => $attempt->remaining_time,
-                'elapsed_time' => now()->diffInSeconds($attempt->started_at),
+                'elapsed_time' => (int) max(0, $attempt->started_at->diffInSeconds(now())),
                 'answers' => $attempt->answers()->pluck('option_id', 'question_id'),
                 'total_questions' => $resumeQuestions->count(),
                 'questions' => \App\Http\Resources\QuestionResource::collection($resumeQuestions)
@@ -185,7 +185,7 @@ class AttemptController extends Controller
             ->firstOrFail();
 
         if ($attempt->remaining_time !== null) {
-            $elapsed   = now()->diffInSeconds($attempt->started_at);
+            $elapsed   = (int) max(0, $attempt->started_at->diffInSeconds(now()));
             $remaining = max(0, ($attempt->quiz->duration_minutes * 60) - $elapsed);
 
             if ($remaining <= 0) {
@@ -276,7 +276,7 @@ class AttemptController extends Controller
             $skippedCount = max(0, $targetQuestions->count() - $answers->count());
             $score = $totalPoints > 0 ? ($correctPoints / $totalPoints) * 100 : 0;
             $accuracy = $targetQuestions->count() > 0 ? ($correctCount / $targetQuestions->count()) * 100 : 0;
-            $timeTaken = (int) abs(now()->diffInSeconds($attempt->started_at));
+            $timeTaken = (int) max(0, $attempt->started_at->diffInSeconds(now()));
 
             $result = Result::updateOrCreate(
                 ['attempt_id' => $attempt->id],

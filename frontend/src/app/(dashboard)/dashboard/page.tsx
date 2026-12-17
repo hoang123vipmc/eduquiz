@@ -47,7 +47,8 @@ export default function DashboardPage() {
     total_quizzes: 0,
     accuracy: 0,
     total_time_seconds: 0,
-    streak_days: 0
+    streak_days: 0,
+    active_dates: [] as string[],
   });
   const [history, setHistory] = useState<any[]>([]);
   const [quizzes, setQuizzes] = useState<RecommendedQuiz[]>([]);
@@ -112,7 +113,7 @@ export default function DashboardPage() {
         if (schedJson?.success && schedJson.data?.schedules?.length > 0) {
           schedulesList = schedJson.data.schedules;
 
-          // Helper tính timestamp chính xác từ chuỗi 'DD/MM/YYYY' và 'HHhMM'
+          // Helper tính timestamp chính xác từ chuỗi 'DD/MM/YYYY' và 'HHhMM' theo giờ Việt Nam (+07:00)
           const parseExamTimestamp = (dateStr?: string, timeStr?: string) => {
             if (!dateStr) return Infinity;
             const parts = dateStr.split("/");
@@ -126,7 +127,7 @@ export default function DashboardPage() {
               hours = parseInt(timeParts[0], 10) || 8;
               minutes = parseInt(timeParts[1], 10) || 0;
             }
-            return new Date(year, month, day, hours, minutes).getTime();
+            return Date.UTC(year, month, day, hours, minutes) - 7 * 3600 * 1000;
           };
 
           // 1. Ưu tiên số 1: Môn thi HÔM NAY (status === 'today')
@@ -270,9 +271,9 @@ export default function DashboardPage() {
               <Target className="w-3.5 h-3.5 text-primary" />
               Tiến độ tuần này
             </span>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1">
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1 font-mono tabular-nums">
               <Flame className="w-3 h-3 text-amber-500 fill-amber-500" />
-              {stats.streak_days || 1}d Streak
+              {stats.streak_days || 0}d Streak
             </span>
           </div>
 
@@ -289,24 +290,31 @@ export default function DashboardPage() {
             </div>
             <div className="grid grid-cols-7 gap-1.5">
               {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((day, idx) => {
-                const isToday = idx === ((new Date().getDay() + 6) % 7);
-                const isPassed = idx <= ((new Date().getDay() + 6) % 7);
+                const now = new Date();
+                const todayIdx = (now.getDay() + 6) % 7;
+                const isToday = idx === todayIdx;
+                const dayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - todayIdx + idx);
+                const dayKey = `${dayDate.getFullYear()}-${String(dayDate.getMonth() + 1).padStart(2, '0')}-${String(dayDate.getDate()).padStart(2, '0')}`;
+                const hasActivity = (stats.active_dates || []).includes(dayKey);
+
                 return (
                   <div
                     key={day}
                     className={cn(
                       "h-8 rounded-lg flex items-center justify-center text-xs font-bold transition-all select-none",
                       isToday
-                        ? "bg-primary text-primary-foreground shadow-xs ring-2 ring-primary/30"
-                        : isPassed && stats.total_quizzes > 0
+                        ? hasActivity
+                          ? "bg-emerald-600 text-white shadow-xs ring-2 ring-emerald-500/30"
+                          : "bg-primary text-primary-foreground shadow-xs ring-2 ring-primary/30"
+                        : hasActivity
                         ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                         : "bg-muted text-muted-foreground/40 border border-border/50"
                     )}
-                    title={isToday ? "Hôm nay" : `Thứ ${idx + 2}`}
+                    title={isToday ? `Hôm nay (${dayKey})` : `${day} (${dayKey})`}
                   >
                     {isToday ? (
                       <Flame className="w-3.5 h-3.5 fill-current" />
-                    ) : isPassed && stats.total_quizzes > 0 ? (
+                    ) : hasActivity ? (
                       <Check className="w-3 h-3" />
                     ) : (
                       "·"

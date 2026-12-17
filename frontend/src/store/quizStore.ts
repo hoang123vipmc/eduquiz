@@ -24,6 +24,8 @@ interface QuizState {
     answers: Record<number, number>; // question_id -> option_id
     remainingTime: number | null;
     elapsedTime: number;
+    deadlineAt: number | null;
+    startedAtMs: number | null;
     status: 'idle' | 'doing' | 'submitted';
     isPractice: boolean;
     
@@ -45,6 +47,8 @@ export const useQuizStore = create<QuizState>()(
             answers: {},
             remainingTime: null,
             elapsedTime: 0,
+            deadlineAt: null,
+            startedAtMs: null,
             status: 'idle',
             isPractice: false,
 
@@ -56,6 +60,8 @@ export const useQuizStore = create<QuizState>()(
                     answers: {},
                     remainingTime: null,
                     elapsedTime: 0,
+                    deadlineAt: null,
+                    startedAtMs: null,
                     status: 'doing',
                     isPractice: mode === 'practice',
                 });
@@ -115,11 +121,17 @@ export const useQuizStore = create<QuizState>()(
                         });
                     }
 
+                    const hasRemaining = data.data.remaining_time !== null && data.data.remaining_time !== undefined;
+                    const rem = hasRemaining ? Math.max(0, Math.floor(Number(data.data.remaining_time))) : null;
+                    const elap = Math.max(0, Math.floor(Number(data.data.elapsed_time || 0)));
+
                     set({
                         attemptId: data.data.attempt_id,
                         questions: questions,
-                        remainingTime: data.data.remaining_time,
-                        elapsedTime: data.data.elapsed_time || 0,
+                        remainingTime: rem,
+                        elapsedTime: elap,
+                        deadlineAt: rem !== null ? Date.now() + rem * 1000 : null,
+                        startedAtMs: rem === null ? Date.now() - elap * 1000 : null,
                         answers: data.data.answers ? { ...data.data.answers } : {},
                         status: 'doing',
                         isPractice: data.data.mode === 'practice',
@@ -130,10 +142,16 @@ export const useQuizStore = create<QuizState>()(
             resumeQuiz: async (attemptId) => {
                 const { data } = await api.get(`/attempts/${attemptId}/resume`);
                 if (data.success) {
+                    const hasRemaining = data.data.remaining_time !== null && data.data.remaining_time !== undefined;
+                    const rem = hasRemaining ? Math.max(0, Math.floor(Number(data.data.remaining_time))) : null;
+                    const elap = Math.max(0, Math.floor(Number(data.data.elapsed_time || 0)));
+
                     set({
                         attemptId: data.data.attempt_id,
-                        remainingTime: data.data.remaining_time,
-                        elapsedTime: data.data.elapsed_time || 0,
+                        remainingTime: rem,
+                        elapsedTime: elap,
+                        deadlineAt: rem !== null ? Date.now() + rem * 1000 : null,
+                        startedAtMs: rem === null ? Date.now() - elap * 1000 : null,
                         answers: data.data.answers,
                         status: 'doing',
                         isPractice: data.data.mode === 'practice',
@@ -144,13 +162,19 @@ export const useQuizStore = create<QuizState>()(
             retryWrong: async (oldAttemptId: number) => {
                 const { data } = await api.post(`/attempts/${oldAttemptId}/retry-wrong`);
                 if (data.success) {
+                    const hasRemaining = data.data.remaining_time !== null && data.data.remaining_time !== undefined;
+                    const rem = hasRemaining ? Math.max(0, Math.floor(Number(data.data.remaining_time))) : null;
+                    const elap = Math.max(0, Math.floor(Number(data.data.elapsed_time || 0)));
+
                     set({
                         attemptId: data.data.attempt_id,
                         status: 'doing',
                         questions: data.data.questions || [],
                         answers: data.data.answers ? { ...data.data.answers } : {},
-                        remainingTime: data.data.remaining_time,
-                        elapsedTime: data.data.elapsed_time || 0,
+                        remainingTime: rem,
+                        elapsedTime: elap,
+                        deadlineAt: rem !== null ? Date.now() + rem * 1000 : null,
+                        startedAtMs: rem === null ? Date.now() - elap * 1000 : null,
                         isPractice: data.data.mode === 'practice',
                     });
                     return data.data;
@@ -214,6 +238,8 @@ export const useQuizStore = create<QuizState>()(
                             answers: {},
                             remainingTime: null,
                             elapsedTime: 0,
+                            deadlineAt: null,
+                            startedAtMs: null,
                             status: 'idle',
                             isPractice: false,
                         });
@@ -228,17 +254,19 @@ export const useQuizStore = create<QuizState>()(
             },
 
             tick: () => {
-                const { remainingTime, elapsedTime, status } = get();
-                if (status === 'doing') {
-                    if (remainingTime !== null && remainingTime > 0) {
-                        const newTime = remainingTime - 1;
-                        set({ remainingTime: newTime });
-                        if (newTime === 0) {
-                            get().submitQuiz();
-                        }
-                    } else if (remainingTime === null) {
-                        set({ elapsedTime: elapsedTime + 1 });
-                    }
+                const { remainingTime, elapsedTime, deadlineAt, startedAtMs, status } = get();
+                if (status !== 'doing') return;
+
+                if (remainingTime !== null) {
+                    const newTime = deadlineAt !== null
+                        ? Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000))
+                        : Math.max(0, remainingTime - 1);
+                    set({ remainingTime: newTime });
+                } else {
+                    const newElapsed = startedAtMs !== null
+                        ? Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000))
+                        : elapsedTime + 1;
+                    set({ elapsedTime: newElapsed });
                 }
             },
 
@@ -249,6 +277,8 @@ export const useQuizStore = create<QuizState>()(
                     answers: {},
                     remainingTime: null,
                     elapsedTime: 0,
+                    deadlineAt: null,
+                    startedAtMs: null,
                     status: 'idle',
                     isPractice: false,
                 });
@@ -262,6 +292,8 @@ export const useQuizStore = create<QuizState>()(
                 status: state.status,
                 remainingTime: state.remainingTime,
                 elapsedTime: state.elapsedTime,
+                deadlineAt: state.deadlineAt,
+                startedAtMs: state.startedAtMs,
                 questions: state.questions,
                 isPractice: state.isPractice
             }),

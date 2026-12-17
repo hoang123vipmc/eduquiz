@@ -23,6 +23,51 @@ function stripHtml(h: string): string {
   return (h || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 }
 
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function computeExamStatusVN(
+  dateStr: string,
+  timeStr: string,
+  nowMs: number = Date.now()
+): { status: "upcoming" | "today" | "passed"; countdownText: string } {
+  const parts = (dateStr || "").split("/");
+  if (parts.length !== 3) {
+    return { status: "upcoming", countdownText: "" };
+  }
+
+  const day = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10) - 1;
+  const year = parseInt(parts[2], 10);
+  if (isNaN(day) || isNaN(month) || isNaN(year)) {
+    return { status: "upcoming", countdownText: "" };
+  }
+
+  let hours = 8;
+  let minutes = 0;
+  if (timeStr) {
+    const [h, m] = timeStr.toLowerCase().replace("h", ":").split(":");
+    hours = parseInt(h, 10) || 8;
+    minutes = parseInt(m, 10) || 0;
+  }
+
+  const vnNow = new Date(nowMs + VN_OFFSET_MS);
+  const nowDayUtc = Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate());
+  const examDayUtc = Date.UTC(year, month, day);
+  const calendarDayDiff = Math.round((examDayUtc - nowDayUtc) / 86400000);
+  const examMs = Date.UTC(year, month, day, hours, minutes) - VN_OFFSET_MS;
+
+  if (calendarDayDiff < 0 || (calendarDayDiff === 0 && nowMs - examMs > 4 * 3600 * 1000)) {
+    return { status: "passed", countdownText: "Đã thi xong" };
+  }
+  if (calendarDayDiff === 0) {
+    return { status: "today", countdownText: "Hôm nay thi!" };
+  }
+  if (calendarDayDiff === 1) {
+    return { status: "upcoming", countdownText: "Ngày mai thi" };
+  }
+  return { status: "upcoming", countdownText: `Còn ${calendarDayDiff} ngày` };
+}
+
 /**
  * Chuẩn hóa tên môn học để gộp trùng lặp (không phân biệt hoa thường, dấu tiếng Việt, ký tự lạ)
  */
@@ -84,8 +129,6 @@ function parseHubtFitHtml(html: string, msv: string) {
   const rowRegex = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
   let rowMatch;
 
-  const now = new Date();
-
   while ((rowMatch = rowRegex.exec(rowsHtml)) !== null) {
     const rHtml = rowMatch[1];
     const tdRegex = /<td[^>]*>([\s\S]*?)<\/td>/gi;
@@ -127,40 +170,11 @@ function parseHubtFitHtml(html: string, msv: string) {
         }
       }
 
-      // Nếu không có badge từ HTML, tự tính toán
+      // Nếu không có badge từ HTML, tự tính toán theo múi giờ Việt Nam (+07:00)
       if (!countdownText && dateStr) {
-        const parts = dateStr.split("/");
-        if (parts.length === 3) {
-          const day = parseInt(parts[0], 10);
-          const month = parseInt(parts[1], 10) - 1;
-          const year = parseInt(parts[2], 10);
-          let hours = 8, minutes = 0;
-          if (timeStr) {
-            const [h, m] = timeStr.toLowerCase().replace("h", ":").split(":");
-            hours = parseInt(h, 10) || 8;
-            minutes = parseInt(m, 10) || 0;
-          }
-          const examDt = new Date(year, month, day, hours, minutes);
-          const diffMs = examDt.getTime() - now.getTime();
-          const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-
-          if (diffMs < -1000 * 60 * 60 * 4) {
-            status = "passed";
-            countdownText = "Đã thi xong";
-          } else if (diffDays <= 0 || (diffMs >= 0 && diffMs <= 1000 * 60 * 60 * 24)) {
-            status = "today";
-            countdownText = "Hôm nay thi!";
-          } else if (diffDays === 1) {
-            status = "upcoming";
-            countdownText = "Ngày mai thi";
-          } else if (diffDays > 1) {
-            status = "upcoming";
-            countdownText = `Còn ${diffDays} ngày`;
-          } else {
-            status = "passed";
-            countdownText = "Đã qua";
-          }
-        }
+        const computed = computeExamStatusVN(dateStr, timeStr);
+        status = computed.status;
+        countdownText = computed.countdownText;
       }
 
       const score = scoreStr ? parseFloat(scoreStr.replace(",", ".")) : null;
@@ -444,7 +458,6 @@ async function fetchFromHubtItc(code: string) {
     let rowMatch;
     const schedules: any[] = [];
     let studentInfo: any = null;
-    const now = new Date();
 
     while ((rowMatch = rowRegex.exec(rowsContent)) !== null) {
       const rowHtml = rowMatch[1];
@@ -460,43 +473,9 @@ async function fetchFromHubtItc(code: string) {
       if (cells.length >= 10) {
         const itemDateStr = cells[8] || "";
         const itemTimeStr = cells[9] || "";
-        let status: "upcoming" | "today" | "passed" = "upcoming";
-        let countdownText = "";
-
-        if (itemDateStr) {
-          const parts = itemDateStr.split("/");
-          if (parts.length === 3) {
-            const day = parseInt(parts[0], 10);
-            const month = parseInt(parts[1], 10) - 1;
-            const year = parseInt(parts[2], 10);
-            let hours = 8, minutes = 0;
-            if (itemTimeStr) {
-              const timeParts = itemTimeStr.toLowerCase().split("h");
-              hours = parseInt(timeParts[0], 10) || 8;
-              minutes = parseInt(timeParts[1], 10) || 0;
-            }
-            const examDateTime = new Date(year, month, day, hours, minutes);
-            const diffMs = examDateTime.getTime() - now.getTime();
-            const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-
-            if (diffMs < -1000 * 60 * 60 * 4) {
-              status = "passed";
-              countdownText = "Đã thi xong";
-            } else if (diffDays <= 0 || (diffMs >= 0 && diffMs <= 1000 * 60 * 60 * 24)) {
-              status = "today";
-              countdownText = "Hôm nay thi!";
-            } else if (diffDays === 1) {
-              status = "upcoming";
-              countdownText = "Ngày mai thi";
-            } else if (diffDays > 1) {
-              status = "upcoming";
-              countdownText = `Còn ${diffDays} ngày`;
-            } else {
-              status = "passed";
-              countdownText = "Đã qua";
-            }
-          }
-        }
+        const computed = computeExamStatusVN(itemDateStr, itemTimeStr);
+        const status = computed.status;
+        const countdownText = computed.countdownText;
 
         const fullName = `${cells[2] || ""} ${cells[3] || ""}`.trim();
         const subject = cells[6] || "";

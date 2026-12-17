@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
@@ -24,34 +25,66 @@ class UserController extends Controller
         $avgAccuracy = (float) ($stats->avg_accuracy ?? 0);
         $totalTimeSeconds = (int) ($stats->total_time_seconds ?? 0);
 
-        // Tính chuỗi ngày học liên tiếp (Streak) - Trả về số ngày phân biệt đã làm bài
-        $streak = DB::table('results')
-            ->join('quiz_attempts', 'results.attempt_id', '=', 'quiz_attempts.id')
-            ->where('quiz_attempts.user_id', $userId)
-            ->selectRaw('DATE(results.created_at) as date')
-            ->groupBy('date')
-            ->get()
-            ->count();
+        // Tính chuỗi ngày học liên tiếp (Streak) & hoạt động theo giờ Việt Nam (+07:00)
+        $vnTz = 'Asia/Ho_Chi_Minh';
+        $nowVn = Carbon::now($vnTz);
+        $sevenDaysAgoKey = $nowVn->copy()->subDays(6)->format('Y-m-d');
+        $weekStartKey = $nowVn->copy()->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
 
-        // Lấy dữ liệu trend 7 ngày gần nhất
-        $sevenDaysAgo = now()->subDays(6)->startOfDay();
-        
-        $trend = DB::table('results')
+        $rows = DB::table('results')
             ->join('quiz_attempts', 'results.attempt_id', '=', 'quiz_attempts.id')
             ->where('quiz_attempts.user_id', $userId)
-            ->where('results.created_at', '>=', $sevenDaysAgo)
-            ->selectRaw('DATE(results.created_at) as date, AVG(accuracy) as avg_accuracy, SUM(time_taken_seconds) as total_time_seconds, COUNT(*) as quizzes_count')
-            ->groupBy('date')
-            ->orderBy('date', 'asc')
-            ->get()
-            ->map(function ($item) {
-                return [
-                    'date' => \Carbon\Carbon::parse($item->date)->format('d/m'),
-                    'accuracy' => round((float) $item->avg_accuracy, 1),
-                    'time_minutes' => round(((int) $item->total_time_seconds) / 60, 1),
-                    'quizzes' => (int) $item->quizzes_count
-                ];
-            });
+            ->select('results.created_at', 'results.accuracy', 'results.time_taken_seconds')
+            ->orderBy('results.created_at', 'desc')
+            ->get();
+
+        $dateSet = [];
+        $trendGroups = [];
+
+        foreach ($rows as $row) {
+            $dateKey = Carbon::parse($row->created_at)->timezone($vnTz)->format('Y-m-d');
+            $dateSet[$dateKey] = true;
+
+            if ($dateKey >= $sevenDaysAgoKey) {
+                if (!isset($trendGroups[$dateKey])) {
+                    $trendGroups[$dateKey] = [
+                        'sum_accuracy' => 0.0,
+                        'sum_time' => 0,
+                        'count' => 0,
+                    ];
+                }
+                $trendGroups[$dateKey]['sum_accuracy'] += (float) $row->accuracy;
+                $trendGroups[$dateKey]['sum_time'] += (int) $row->time_taken_seconds;
+                $trendGroups[$dateKey]['count']++;
+            }
+        }
+
+        // Đếm streak liên tiếp tính tới hôm nay (hoặc hôm qua nếu hôm nay chưa làm bài)
+        $streak = 0;
+        $cursor = $nowVn->copy()->startOfDay();
+        if (!isset($dateSet[$cursor->format('Y-m-d')])) {
+            $yesterday = $cursor->copy()->subDay();
+            if (isset($dateSet[$yesterday->format('Y-m-d')])) {
+                $cursor = $yesterday;
+            }
+        }
+        while (isset($dateSet[$cursor->format('Y-m-d')])) {
+            $streak++;
+            $cursor->subDay();
+        }
+
+        $activeDates = array_values(array_filter(array_keys($dateSet), fn ($d) => $d >= $weekStartKey));
+
+        ksort($trendGroups);
+        $trend = [];
+        foreach ($trendGroups as $dateKey => $agg) {
+            $trend[] = [
+                'date' => Carbon::createFromFormat('Y-m-d', $dateKey, $vnTz)->format('d/m'),
+                'accuracy' => round($agg['sum_accuracy'] / max(1, $agg['count']), 1),
+                'time_minutes' => round($agg['sum_time'] / 60, 1),
+                'quizzes' => $agg['count'],
+            ];
+        }
 
         return response()->json([
             'success' => true,
@@ -60,6 +93,7 @@ class UserController extends Controller
                 'accuracy' => round($avgAccuracy, 1),
                 'total_time_seconds' => $totalTimeSeconds,
                 'streak_days' => $streak,
+                'active_dates' => $activeDates,
                 'trend' => $trend
             ]
         ]);

@@ -201,15 +201,26 @@ export default function QuizPlayerPage() {
     }
   };
 
-  // Timer tick interval
+  // Timer tick interval + sync wall-clock time on tab resume
   useEffect(() => {
     if (status !== 'doing') return;
 
+    tick();
     const timer = setInterval(() => {
       tick();
     }, 1000);
 
-    return () => clearInterval(timer);
+    const handleSyncVisibility = () => {
+      if (!document.hidden) {
+        tick();
+      }
+    };
+    document.addEventListener("visibilitychange", handleSyncVisibility);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", handleSyncVisibility);
+    };
   }, [status, tick]);
 
   const initQuiz = async () => {
