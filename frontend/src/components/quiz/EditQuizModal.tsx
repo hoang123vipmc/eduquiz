@@ -90,6 +90,40 @@ function blankQuestion(): Omit<Question, "id"> {
   };
 }
 
+function extractClipboardImage(e: React.ClipboardEvent<HTMLElement>): File | null {
+  const files = e.clipboardData?.files;
+  if (files && files.length > 0) {
+    for (let i = 0; i < files.length; i++) {
+      if (files[i].type.startsWith("image/")) {
+        return files[i];
+      }
+    }
+  }
+  const items = e.clipboardData?.items;
+  if (items) {
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.indexOf("image") !== -1) {
+        const file = items[i].getAsFile();
+        if (file) return file;
+      }
+    }
+  }
+  return null;
+}
+
+async function uploadQuestionImageFile(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("image", file);
+  const res = await api.post("/upload/image", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  const uploadedUrl = res.data?.url || res.data?.data?.url;
+  if (res.data?.success && typeof uploadedUrl === "string" && uploadedUrl.trim()) {
+    return uploadedUrl.trim();
+  }
+  throw new Error(res.data?.message || "Máy chủ không trả về đường dẫn ảnh.");
+}
+
 interface QuestionRowProps {
   question: Question;
   index: number;
@@ -105,46 +139,44 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
   const [draft, setDraft] = useState<Question>(question);
   const [error, setError] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [localPreview, setLocalPreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    setDraft(question);
-  }, [question]);
+    if (!editing) {
+      setDraft(question);
+    }
+  }, [question, editing]);
+
+  useEffect(() => {
+    return () => {
+      if (localPreview) URL.revokeObjectURL(localPreview);
+    };
+  }, [localPreview]);
 
   const handleUploadImage = async (file: File) => {
     if (!file) return;
+    const previewUrl = URL.createObjectURL(file);
+    setLocalPreview(previewUrl);
     setUploadingImage(true);
+    setError("");
     try {
-      const formData = new FormData();
-      formData.append("image", file);
-      const res = await api.post("/upload/image", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      const uploadedUrl = res.data?.url || res.data?.data?.url;
-      if (res.data?.success && uploadedUrl) {
-        setDraft((d) => ({ ...d, question_image: uploadedUrl }));
-      } else {
-        alert(res.data?.message || "Máy chủ không trả về đường dẫn ảnh.");
-      }
+      const uploadedUrl = await uploadQuestionImageFile(file);
+      setDraft((d) => ({ ...d, question_image: uploadedUrl }));
     } catch (err: any) {
-      alert(err?.response?.data?.message || "Lỗi tải ảnh lên. Vui lòng thử lại.");
+      setError(err?.response?.data?.message || err?.message || "Lỗi tải ảnh lên. Vui lòng thử lại.");
     } finally {
       setUploadingImage(false);
+      setLocalPreview(null);
+      URL.revokeObjectURL(previewUrl);
     }
   };
 
-  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type.indexOf("image") !== -1) {
-        const file = items[i].getAsFile();
-        if (file) {
-          e.preventDefault();
-          handleUploadImage(file);
-          break;
-        }
-      }
+  const handlePaste = (e: React.ClipboardEvent<HTMLElement>) => {
+    const file = extractClipboardImage(e);
+    if (file) {
+      e.preventDefault();
+      handleUploadImage(file);
     }
   };
 
@@ -177,6 +209,10 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
   };
 
   const handleSave = async () => {
+    if (uploadingImage) {
+      setError("Ảnh đang được tải lên, vui lòng chờ giây lát rồi bấm Lưu.");
+      return;
+    }
     if (!draft.question_text.trim()) {
       setError("Nội dung câu hỏi không được để trống.");
       return;
@@ -192,10 +228,13 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
     setSaving(true);
     setError("");
     try {
-      await onSave(draft);
+      await onSave({
+        ...draft,
+        question_image: draft.question_image?.trim() || null,
+      });
       setEditing(false);
     } catch (err: any) {
-      setError(err?.response?.data?.message || "Lưu câu hỏi thất bại.");
+      setError(err?.response?.data?.message || err?.message || "Lưu câu hỏi thất bại.");
     } finally {
       setSaving(false);
     }
@@ -270,7 +309,10 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
       </div>
 
       {expanded && (
-        <div className="px-3.5 pb-4 space-y-3 border-t border-border/40 pt-3">
+        <div
+          className="px-3.5 pb-4 space-y-3 border-t border-border/40 pt-3"
+          onPaste={editing ? handlePaste : undefined}
+        >
           {editing ? (
             <>
               <div>
@@ -280,7 +322,6 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
                 <textarea
                   value={draft.question_text}
                   onChange={(e) => setDraft((d) => ({ ...d, question_text: e.target.value }))}
-                  onPaste={handlePaste}
                   rows={3}
                   className="w-full bg-background border border-border/80 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary resize-none"
                   placeholder="Nhập nội dung câu hỏi... (Có thể bấm Ctrl+V để dán ảnh trực tiếp từ bộ nhớ tạm)"
@@ -315,7 +356,7 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
                       {uploadingImage ? <Loader2 className="w-3 h-3 animate-spin" /> : <UploadCloud className="w-3 h-3" />}
                       {uploadingImage ? "Đang tải ảnh lên..." : "Tải ảnh từ máy"}
                     </button>
-                    {draft.question_image && (
+                    {draft.question_image && !uploadingImage && (
                       <button
                         type="button"
                         onClick={() => setDraft((d) => ({ ...d, question_image: null }))}
@@ -327,35 +368,32 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
                   </div>
                 </div>
 
-                {draft.question_image ? (
-                  <div className="p-2.5 rounded-xl border border-border bg-muted/20 flex items-center gap-3">
-                    <img
-                      src={draft.question_image}
-                      alt="Ảnh câu hỏi"
-                      className="h-16 w-24 object-contain rounded-lg border border-border bg-white shrink-0"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <input
-                        type="text"
-                        value={draft.question_image}
-                        onChange={(e) => setDraft((d) => ({ ...d, question_image: e.target.value }))}
-                        placeholder="https://... URL hình ảnh"
-                        className="w-full text-xs bg-background border border-border/80 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary truncate font-mono"
+                <div className="space-y-2">
+                  {(localPreview || draft.question_image) && (
+                    <div className="p-2.5 rounded-xl border border-border bg-muted/20 flex items-center gap-3">
+                      <img
+                        src={localPreview || draft.question_image || ""}
+                        alt="Ảnh câu hỏi"
+                        className="h-16 w-24 object-contain rounded-lg border border-border bg-white shrink-0"
                       />
-                      <p className="text-[11px] text-muted-foreground mt-1">
-                        Mẹo: Bạn có thể chụp màn hình (Win+Shift+S) rồi bấm <strong>Ctrl+V</strong> vào ô câu hỏi để dán ảnh trực tiếp!
-                      </p>
+                      <div className="flex-1 min-w-0 text-[11px] text-muted-foreground space-y-0.5">
+                        <p className="font-medium text-foreground">
+                          {uploadingImage ? "Đang tải ảnh lên máy chủ..." : "Đã đính kèm ảnh vào câu hỏi"}
+                        </p>
+                        <p>
+                          Mẹo: Bạn có thể chụp màn hình (Win+Shift+S) rồi bấm <strong>Ctrl+V</strong> để dán ảnh mới thay thế!
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                ) : (
+                  )}
                   <input
                     type="text"
-                    value=""
+                    value={draft.question_image || ""}
                     onChange={(e) => setDraft((d) => ({ ...d, question_image: e.target.value }))}
-                    placeholder="Dán link ảnh (https://...) hoặc bấm 'Tải ảnh từ máy' ở trên, hoặc Ctrl+V ảnh vào ô câu hỏi"
-                    className="w-full text-xs bg-background border border-dashed border-border/80 rounded-xl px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary text-muted-foreground placeholder:text-muted-foreground/60"
+                    placeholder="Dán link ảnh (https://...), bấm 'Tải ảnh từ máy' ở trên, hoặc Ctrl+V ảnh vào đây"
+                    className="w-full text-xs bg-background border border-border/80 rounded-xl px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary font-mono placeholder:font-sans placeholder:text-muted-foreground/60"
                   />
-                )}
+                </div>
               </div>
 
               <div>
@@ -461,11 +499,11 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
                 <button
                   type="button"
                   onClick={handleSave}
-                  disabled={saving}
+                  disabled={saving || uploadingImage}
                   className="flex items-center gap-1.5 px-4 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold transition-colors disabled:opacity-70 shadow-2xs"
                 >
-                  {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                  {saving ? "Đang lưu..." : "Lưu câu hỏi"}
+                  {saving || uploadingImage ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                  {uploadingImage ? "Đang tải ảnh..." : saving ? "Đang lưu..." : "Lưu câu hỏi"}
                 </button>
                 <button
                   type="button"
@@ -537,43 +575,39 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
   const [addingQuestion, setAddingQuestion] = useState(false);
   const [addError, setAddError] = useState("");
   const [uploadingNewImage, setUploadingNewImage] = useState(false);
+  const [newLocalPreview, setNewLocalPreview] = useState<string | null>(null);
   const newFileInputRef = useRef<HTMLInputElement | null>(null);
   const [qSearch, setQSearch] = useState("");
 
+  useEffect(() => {
+    return () => {
+      if (newLocalPreview) URL.revokeObjectURL(newLocalPreview);
+    };
+  }, [newLocalPreview]);
+
   const handleUploadNewImage = async (file: File) => {
     if (!file) return;
+    const previewUrl = URL.createObjectURL(file);
+    setNewLocalPreview(previewUrl);
     setUploadingNewImage(true);
+    setAddError("");
     try {
-      const formData = new FormData();
-      formData.append("image", file);
-      const res = await api.post("/upload/image", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      const uploadedUrl = res.data?.url || res.data?.data?.url;
-      if (res.data?.success && uploadedUrl) {
-        setNewQuestion((d) => ({ ...d, question_image: uploadedUrl }));
-      } else {
-        alert(res.data?.message || "Máy chủ không trả về đường dẫn ảnh.");
-      }
+      const uploadedUrl = await uploadQuestionImageFile(file);
+      setNewQuestion((d) => ({ ...d, question_image: uploadedUrl }));
     } catch (err: any) {
-      alert(err?.response?.data?.message || "Lỗi tải ảnh lên. Vui lòng thử lại.");
+      setAddError(err?.response?.data?.message || err?.message || "Lỗi tải ảnh lên. Vui lòng thử lại.");
     } finally {
       setUploadingNewImage(false);
+      setNewLocalPreview(null);
+      URL.revokeObjectURL(previewUrl);
     }
   };
 
-  const handleNewQuestionPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type.indexOf("image") !== -1) {
-        const file = items[i].getAsFile();
-        if (file) {
-          e.preventDefault();
-          handleUploadNewImage(file);
-          break;
-        }
-      }
+  const handleNewQuestionPaste = (e: React.ClipboardEvent<HTMLElement>) => {
+    const file = extractClipboardImage(e);
+    if (file) {
+      e.preventDefault();
+      handleUploadNewImage(file);
     }
   };
 
@@ -714,9 +748,10 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
 
   const handleSaveQuestion = useCallback(
     async (updated: Question) => {
+      const submittedImage = updated.question_image?.trim() || null;
       const { data } = await api.put(`/questions/${updated.id}`, {
         question_text: updated.question_text.trim(),
-        question_image: updated.question_image || null,
+        question_image: submittedImage,
         type: updated.question_type,
         question_type: updated.question_type,
         explanation: updated.explanation || null,
@@ -727,10 +762,33 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
           order: idx,
         })),
       });
-      if (data.success) {
-        setQuestions((prev) => prev.map((q) => (q.id === updated.id ? { ...updated } : q)));
-        triggerNotifyUpdated();
+      if (!data?.success) {
+        throw new Error(data?.message || "Lưu câu hỏi thất bại.");
       }
+      const saved = data.data;
+      const savedImage = saved?.question_image ?? submittedImage;
+      if (submittedImage && !savedImage) {
+        throw new Error("Máy chủ không lưu được đường dẫn ảnh. Vui lòng thử lại.");
+      }
+      const syncedQuestion: Question = saved
+        ? {
+            id: saved.id ?? updated.id,
+            question_text: saved.question_text ?? updated.question_text,
+            question_image: savedImage,
+            explanation: saved.explanation ?? updated.explanation ?? "",
+            question_type: saved.type || saved.question_type || updated.question_type,
+            options: Array.isArray(saved.options)
+              ? saved.options.map((o: any) => ({
+                  id: o.id,
+                  text: o.option_text || o.text || "",
+                  is_correct: Boolean(o.is_correct),
+                }))
+              : updated.options,
+            order: saved.order ?? updated.order,
+          }
+        : { ...updated, question_image: submittedImage };
+      setQuestions((prev) => prev.map((q) => (q.id === updated.id ? syncedQuestion : q)));
+      triggerNotifyUpdated();
     },
     [triggerNotifyUpdated]
   );
@@ -748,6 +806,10 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
 
   const handleAddQuestion = async () => {
     if (!quiz?.id) return;
+    if (uploadingNewImage) {
+      setAddError("Ảnh đang được tải lên, vui lòng chờ giây lát rồi bấm Thêm câu hỏi.");
+      return;
+    }
     if (!newQuestion.question_text.trim()) {
       setAddError("Nội dung câu hỏi không được để trống.");
       return;
@@ -762,10 +824,11 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
     }
     setAddingQuestion(true);
     setAddError("");
+    const submittedImage = newQuestion.question_image?.trim() || null;
     try {
       const { data } = await api.post(`/quizzes/${quiz.id}/questions`, {
         question_text: newQuestion.question_text.trim(),
-        question_image: newQuestion.question_image || null,
+        question_image: submittedImage,
         type: newQuestion.question_type,
         question_type: newQuestion.question_type,
         difficulty: "medium",
@@ -778,27 +841,29 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
           order: idx,
         })),
       });
-      if (data.success) {
-        const created = data.data;
-        setQuestions((prev) => [
-          ...prev,
-          {
-            id: created.id,
-            question_text: created.question_text,
-            question_image: created.question_image || newQuestion.question_image || null,
-            explanation: created.explanation || "",
-            question_type: created.type || created.question_type || "single_choice",
-            options: (created.options || []).map((o: any) => ({
-              id: o.id,
-              text: o.option_text || o.text || "",
-              is_correct: Boolean(o.is_correct),
-            })),
-          },
-        ]);
-        setNewQuestion(blankQuestion());
-        setShowAddQuestion(false);
-        triggerNotifyUpdated();
+      if (!data?.success) {
+        setAddError(data?.message || "Thêm câu hỏi thất bại.");
+        return;
       }
+      const created = data.data;
+      setQuestions((prev) => [
+        ...prev,
+        {
+          id: created.id,
+          question_text: created.question_text,
+          question_image: created.question_image ?? submittedImage,
+          explanation: created.explanation || "",
+          question_type: created.type || created.question_type || "single_choice",
+          options: (created.options || []).map((o: any) => ({
+            id: o.id,
+            text: o.option_text || o.text || "",
+            is_correct: Boolean(o.is_correct),
+          })),
+        },
+      ]);
+      setNewQuestion(blankQuestion());
+      setShowAddQuestion(false);
+      triggerNotifyUpdated();
     } catch (err: any) {
       setAddError(err?.response?.data?.message || "Thêm câu hỏi thất bại.");
     } finally {
@@ -928,7 +993,10 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
 
               {/* Add New Question Form */}
               {showAddQuestion && (
-                <div className="border-2 border-dashed border-primary/40 bg-primary/5 rounded-2xl p-4 space-y-3">
+                <div
+                  className="border-2 border-dashed border-primary/40 bg-primary/5 rounded-2xl p-4 space-y-3"
+                  onPaste={handleNewQuestionPaste}
+                >
                   <h3 className="text-sm font-bold text-primary flex items-center gap-2">
                     <Plus className="w-4 h-4" />
                     Thêm câu hỏi mới
@@ -943,7 +1011,6 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
                       onChange={(e) =>
                         setNewQuestion((d) => ({ ...d, question_text: e.target.value }))
                       }
-                      onPaste={handleNewQuestionPaste}
                       rows={3}
                       className="w-full bg-background border border-border/80 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary resize-none"
                       placeholder="Nhập nội dung câu hỏi... (Có thể bấm Ctrl+V để dán ảnh trực tiếp từ bộ nhớ tạm)"
@@ -979,7 +1046,7 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
                           {uploadingNewImage ? <Loader2 className="w-3 h-3 animate-spin" /> : <UploadCloud className="w-3 h-3" />}
                           {uploadingNewImage ? "Đang tải ảnh lên..." : "Tải ảnh từ máy"}
                         </button>
-                        {newQuestion.question_image && (
+                        {newQuestion.question_image && !uploadingNewImage && (
                           <button
                             type="button"
                             onClick={() => setNewQuestion((d) => ({ ...d, question_image: null }))}
@@ -991,35 +1058,32 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
                       </div>
                     </div>
 
-                    {newQuestion.question_image ? (
-                      <div className="p-2.5 rounded-xl border border-border bg-muted/20 flex items-center gap-3">
-                        <img
-                          src={newQuestion.question_image}
-                          alt="Ảnh câu hỏi"
-                          className="h-16 w-24 object-contain rounded-lg border border-border bg-white shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <input
-                            type="text"
-                            value={newQuestion.question_image}
-                            onChange={(e) => setNewQuestion((d) => ({ ...d, question_image: e.target.value }))}
-                            placeholder="https://... URL hình ảnh"
-                            className="w-full text-xs bg-background border border-border/80 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary truncate font-mono"
+                    <div className="space-y-2">
+                      {(newLocalPreview || newQuestion.question_image) && (
+                        <div className="p-2.5 rounded-xl border border-border bg-muted/20 flex items-center gap-3">
+                          <img
+                            src={newLocalPreview || newQuestion.question_image || ""}
+                            alt="Ảnh câu hỏi"
+                            className="h-16 w-24 object-contain rounded-lg border border-border bg-white shrink-0"
                           />
-                          <p className="text-[11px] text-muted-foreground mt-1">
-                            Mẹo: Bạn có thể chụp màn hình (Win+Shift+S) rồi bấm <strong>Ctrl+V</strong> vào ô câu hỏi để dán ảnh trực tiếp!
-                          </p>
+                          <div className="flex-1 min-w-0 text-[11px] text-muted-foreground space-y-0.5">
+                            <p className="font-medium text-foreground">
+                              {uploadingNewImage ? "Đang tải ảnh lên máy chủ..." : "Đã đính kèm ảnh vào câu hỏi"}
+                            </p>
+                            <p>
+                              Mẹo: Bạn có thể chụp màn hình (Win+Shift+S) rồi bấm <strong>Ctrl+V</strong> để dán ảnh mới thay thế!
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    ) : (
+                      )}
                       <input
                         type="text"
-                        value=""
+                        value={newQuestion.question_image || ""}
                         onChange={(e) => setNewQuestion((d) => ({ ...d, question_image: e.target.value }))}
-                        placeholder="Dán link ảnh (https://...) hoặc bấm 'Tải ảnh từ máy' ở trên, hoặc Ctrl+V ảnh vào ô câu hỏi"
-                        className="w-full text-xs bg-background border border-dashed border-border/80 rounded-xl px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary text-muted-foreground placeholder:text-muted-foreground/60"
+                        placeholder="Dán link ảnh (https://...), bấm 'Tải ảnh từ máy' ở trên, hoặc Ctrl+V ảnh vào đây"
+                        className="w-full text-xs bg-background border border-border/80 rounded-xl px-3 py-2 focus:outline-none focus:ring-1 focus:ring-primary font-mono placeholder:font-sans placeholder:text-muted-foreground/60"
                       />
-                    )}
+                    </div>
                   </div>
 
                   <div>
@@ -1126,15 +1190,15 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
                     <button
                       type="button"
                       onClick={handleAddQuestion}
-                      disabled={addingQuestion}
+                      disabled={addingQuestion || uploadingNewImage}
                       className="flex items-center gap-1.5 px-4 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold disabled:opacity-70 shadow-2xs"
                     >
-                      {addingQuestion ? (
+                      {addingQuestion || uploadingNewImage ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
                         <Plus className="w-3.5 h-3.5" />
                       )}
-                      {addingQuestion ? "Đang thêm..." : "Thêm câu hỏi"}
+                      {uploadingNewImage ? "Đang tải ảnh..." : addingQuestion ? "Đang thêm..." : "Thêm câu hỏi"}
                     </button>
                     <button
                       type="button"

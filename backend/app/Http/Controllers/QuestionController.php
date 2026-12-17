@@ -150,6 +150,11 @@ class QuestionController extends Controller
             ], 403);
         }
 
+        if ($request->has('question_image') && is_string($request->input('question_image'))) {
+            $trimmedImage = trim($request->input('question_image'));
+            $request->merge(['question_image' => $trimmedImage !== '' ? $trimmedImage : null]);
+        }
+
         $validated = $request->validate([
             'question_text' => 'sometimes|required|string',
             'question_image' => ['sometimes', 'nullable', 'string', 'max:2048', function ($attr, $value, $fail) {

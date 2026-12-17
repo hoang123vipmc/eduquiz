@@ -19,7 +19,11 @@ class UploadController extends Controller
     public function uploadImage(Request $request)
     {
         $request->validate([
-            'image' => 'required|file|max:3072', // 3MB limit
+            'image' => 'required|file|max:5120', // 5MB limit
+        ], [
+            'image.required' => 'Vui lòng chọn file ảnh để tải lên.',
+            'image.file' => 'Dữ liệu ảnh tải lên không hợp lệ.',
+            'image.max' => 'Ảnh tải lên vượt quá giới hạn 5MB. Vui lòng chọn ảnh nhẹ hơn.',
         ]);
 
         $file = $request->file('image');

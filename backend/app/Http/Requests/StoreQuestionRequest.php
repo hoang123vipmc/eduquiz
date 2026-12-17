@@ -10,7 +10,8 @@ class StoreQuestionRequest extends FormRequest
     public function authorize(): bool
     {
         $quiz = Quiz::find($this->route('quiz'));
-        return $this->user() && ($this->user()->role === 'admin' || ($quiz && $quiz->user_id === $this->user()->id));
+        $user = $this->user();
+        return $user !== null && ($user->role === 'admin' || $user->isOwnerOrSuperAdmin() || ($quiz && (int) $quiz->user_id === (int) $user->id));
     }
 
     protected function prepareForValidation(): void
@@ -36,6 +37,10 @@ class StoreQuestionRequest extends FormRequest
                 }
             }
             $merge['options'] = $opts;
+        }
+        if ($this->has('question_image') && is_string($this->input('question_image'))) {
+            $trimmedImage = trim($this->input('question_image'));
+            $merge['question_image'] = $trimmedImage !== '' ? $trimmedImage : null;
         }
         if (!empty($merge)) {
             $this->merge($merge);
