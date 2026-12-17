@@ -1,8 +1,14 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import "katex/dist/katex.min.css";
 import { X, Sparkles, AlertTriangle, RefreshCw, Copy, Check, MessageSquare, Lightbulb, Star, BookmarkCheck, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { normalizeAiMarkdown } from "@/lib/aiMarkdown";
 
 interface Option {
   id: number;
@@ -32,64 +38,6 @@ interface AskAIModalProps {
   quizTitle?: string;
   initialMode?: AIMode;
   autoRun?: boolean;
-}
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
-function renderMd(text: string) {
-  return text.split("\n").map((rawLine, i) => {
-    let line = rawLine;
-    let type: "h1" | "h2" | "h3" | "ul" | "ol" | "p" | "br" = "p";
-
-    if (line.startsWith("### ")) {
-      type = "h3";
-      line = line.slice(4);
-    } else if (line.startsWith("## ")) {
-      type = "h2";
-      line = line.slice(3);
-    } else if (line.startsWith("# ")) {
-      type = "h1";
-      line = line.slice(2);
-    } else if (line.startsWith("- ") || line.startsWith("* ")) {
-      type = "ul";
-      line = line.slice(2);
-    } else if (/^\d+\.\s/.test(line)) {
-      type = "ol";
-      line = line.replace(/^\d+\.\s/, "");
-    } else if (line.trim() === "") {
-      type = "br";
-    }
-
-    if (type === "br") return <br key={i} />;
-
-    const escaped = escapeHtml(line);
-    const html = escaped
-      .replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-foreground">$1</strong>')
-      .replace(/\*(.*?)\*/g, "<em>$1</em>")
-      .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-secondary border border-border font-mono text-[12px]">$1</code>');
-
-    switch (type) {
-      case "h3":
-        return <h3 key={i} className="text-sm font-semibold mt-3 mb-1 text-foreground" dangerouslySetInnerHTML={{ __html: html }} />;
-      case "h2":
-        return <h2 key={i} className="text-[15px] font-semibold mt-4 mb-1.5 text-foreground" dangerouslySetInnerHTML={{ __html: html }} />;
-      case "h1":
-        return <h1 key={i} className="text-base font-semibold mt-4 mb-2 text-foreground" dangerouslySetInnerHTML={{ __html: html }} />;
-      case "ul":
-        return <li key={i} className="ml-5 list-disc my-0.5 leading-relaxed text-foreground/90" dangerouslySetInnerHTML={{ __html: html }} />;
-      case "ol":
-        return <li key={i} className="ml-5 list-decimal my-0.5 leading-relaxed text-foreground/90" dangerouslySetInnerHTML={{ __html: html }} />;
-      default:
-        return <p key={i} className="leading-relaxed my-0.5 text-foreground/90" dangerouslySetInnerHTML={{ __html: html }} />;
-    }
-  });
 }
 
 export function AskAIModal({
@@ -411,8 +359,38 @@ export function AskAIModal({
               </div>
 
               {/* Rendered Markdown */}
-              <div className="bg-secondary/20 rounded-lg p-4 text-xs sm:text-sm border border-border space-y-1">
-                {renderMd(response)}
+              <div className="ai-markdown bg-secondary/20 rounded-lg p-4 text-xs sm:text-sm border border-border leading-relaxed text-foreground/90">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm, remarkMath]}
+                  rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false, trust: false }]]}
+                  components={{
+                    h1: ({ children }) => <h1 className="text-base font-semibold mt-4 mb-2 text-foreground first:mt-0">{children}</h1>,
+                    h2: ({ children }) => <h2 className="text-[15px] font-semibold mt-4 mb-1.5 text-foreground first:mt-0">{children}</h2>,
+                    h3: ({ children }) => <h3 className="text-sm font-semibold mt-3 mb-1 text-foreground first:mt-0">{children}</h3>,
+                    p: ({ children }) => <p className="my-1.5 leading-relaxed text-foreground/90">{children}</p>,
+                    ul: ({ children }) => <ul className="my-1.5 ml-5 list-disc space-y-1 text-foreground/90">{children}</ul>,
+                    ol: ({ children }) => <ol className="my-1.5 ml-5 list-decimal space-y-1 text-foreground/90">{children}</ol>,
+                    li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+                    strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
+                    em: ({ children }) => <em className="italic">{children}</em>,
+                    hr: () => <hr className="my-3 border-border" />,
+                    blockquote: ({ children }) => <blockquote className="my-2 pl-3 border-l-2 border-primary/50 text-muted-foreground italic">{children}</blockquote>,
+                    code: ({ className, children, ...props }) => {
+                      const isBlock = Boolean(className?.includes("language-"));
+                      return isBlock ? (
+                        <code className={cn("font-mono text-[12px]", className)} {...props}>{children}</code>
+                      ) : (
+                        <code className="px-1.5 py-0.5 rounded bg-secondary border border-border font-mono text-[12px]" {...props}>{children}</code>
+                      );
+                    },
+                    pre: ({ children }) => <pre className="my-2 p-3 rounded-lg bg-secondary/80 border border-border overflow-x-auto text-xs">{children}</pre>,
+                    table: ({ children }) => <div className="my-2 overflow-x-auto"><table className="w-full text-left border-collapse text-xs">{children}</table></div>,
+                    th: ({ children }) => <th className="border border-border bg-secondary/60 px-2.5 py-1.5 font-semibold text-foreground">{children}</th>,
+                    td: ({ children }) => <td className="border border-border px-2.5 py-1.5">{children}</td>,
+                  }}
+                >
+                  {normalizeAiMarkdown(response)}
+                </ReactMarkdown>
               </div>
 
               {/* Quick Actions Footer */}

@@ -247,3 +247,17 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* AI Markdown & KaTeX math readability */
+.ai-markdown .katex {
+  font-size: 1.05em;
+}
+.ai-markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 0.75rem 0;
+  padding: 0.25rem 0;
+}
+.ai-markdown .katex .mtext {
+  font-family: var(--font-sans), sans-serif;
+}
