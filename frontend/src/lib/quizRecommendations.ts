@@ -16,13 +16,22 @@ export interface QuizItem {
   id: number;
   title: string;
   description?: string | null;
+  cover_image?: string | null;
+  passing_score?: number | null;
+  user_id?: number;
+  author?: {
+    id?: number;
+    name?: string | null;
+    avatar?: string | null;
+  } | null;
   category?: {
     id: number;
     name: string;
   } | null;
   total_questions?: number;
+  questions_count?: number;
   duration_minutes?: number;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface RecommendedQuiz extends QuizItem {
@@ -50,16 +59,20 @@ export function normalizeVietnamese(str: string): string {
     .trim();
 }
 
+function hasPhrase(haystack: string, phrase: string): boolean {
+  if (!haystack || !phrase) return false;
+  return ` ${haystack} `.includes(` ${phrase} `);
+}
+
 /**
  * Common generic words that should NOT be used alone to match subjects
- * (e.g., 'cong', 'nghe' in 'Cong nghe Java' vs category 'Cong nghe thong tin')
  */
 const STOP_WORDS = new Set([
   "cong", "nghe", "thong", "tin", "mon", "hoc", "dai", "cuong",
   "co", "ban", "nang", "cao", "va", "cac", "nhung", "ung", "dung",
   "phan", "he", "thuat", "toan", "tap", "khoa", "chuong", "bai",
   "kiem", "tra", "thi", "de", "ngan", "hang", "cau", "hoi", "trac", "nghiem",
-  "lap", "trinh"
+  "lap", "trinh", "khai", "quat", "ve", "nhap"
 ]);
 
 /**
@@ -83,6 +96,9 @@ const SUBJECT_ACRONYMS: Record<string, string[]> = {
   "pldc": ["phap luat dai cuong"],
   "mnm": ["ma nguon mo", "open source"],
   "dss": ["he ho tro", "ho tro ra quyet dinh"],
+  "datamining": ["data mining", "khai pha du lieu"],
+  "gtss": ["giai thuat song song", "tinh toan song song"],
+  "pttc": ["phan tich tai chinh"],
 };
 
 /**
@@ -94,98 +110,120 @@ const DISTINCTIVE_WORDS = [
 ];
 
 /**
- * Check if a quiz specifically matches a subject from the student exam schedule.
- * Precision is critical: only matches quiz.title, never generic category/description!
+ * Score how well a quiz title matches an exam schedule subject (0 = no match).
+ * Precision is critical: whole-word / whole-phrase matching only, never raw substring checks on short tokens like "ai".
  */
-export function isQuizMatchingSubject(quiz: QuizItem, subject: string): boolean {
-  if (!subject || !quiz.title) return false;
+export function getSubjectMatchScore(quiz: QuizItem, subject: string): number {
+  if (!subject || !quiz.title) return 0;
 
   const normSubject = normalizeVietnamese(subject);
-  // Match exclusively against quiz title to avoid false positives with category names
   const normTitle = normalizeVietnamese(quiz.title);
 
-  if (!normSubject || !normTitle) return false;
+  if (!normSubject || !normTitle) return 0;
 
-  // 1. Direct phrase containment (e.g. "ma nguon mo" inside "de thi ma nguon mo k24")
-  if (normTitle.includes(normSubject)) {
-    return true;
-  }
-  if (normSubject.includes(normTitle) && normTitle.length >= 5) {
-    return true;
-  }
-
-  // 2. Acronym & Alias Matching (e.g. "ĐTĐM-UD" matching "Điện toán đám mây và ứng dụng")
+  const subjectWords = normSubject.split(" ");
   const titleTokens = normTitle.split(" ");
+
+  // 1. Direct whole-phrase containment
+  if (hasPhrase(normTitle, normSubject)) {
+    return 100;
+  }
+  if (normTitle.length >= 5 && hasPhrase(normSubject, normTitle)) {
+    return 100;
+  }
+  // Space-collapsed compound terms (e.g. "datamining" <-> "data mining")
+  const collapsedSubject = normSubject.replace(/\s+/g, "");
+  const collapsedTitle = normTitle.replace(/\s+/g, "");
+  if (collapsedSubject.length >= 6 && collapsedTitle.includes(collapsedSubject)) {
+    return 95;
+  }
+
+  // 2. Acronym & Alias Matching on word/phrase boundaries
   for (const [acronym, aliases] of Object.entries(SUBJECT_ACRONYMS)) {
     const subjectMatchesAcronym =
-      normSubject.includes(acronym) || aliases.some((a) => normSubject.includes(a));
+      subjectWords.includes(acronym) || aliases.some((a) => hasPhrase(normSubject, a));
 
     if (subjectMatchesAcronym) {
-      // Check if title has this exact acronym as a word or contains one of the aliases
-      const titleHasAcronym = titleTokens.includes(acronym) || normTitle.startsWith(acronym) || normTitle.includes(`${acronym} `) || normTitle.includes(` ${acronym}`);
-      const titleHasAlias = aliases.some((a) => normTitle.includes(a));
-      if (titleHasAcronym || titleHasAlias) {
-        return true;
+      const titleMatchesAcronym =
+        titleTokens.includes(acronym) || aliases.some((a) => hasPhrase(normTitle, a));
+      if (titleMatchesAcronym) {
+        return 90;
       }
     }
   }
 
-  // 3. Distinctive keyword gatekeeper:
-  // If the subject contains a specialized word like "java", the title MUST also have it!
-  const subjectWords = normSubject.split(" ");
+  // 3. Distinctive keyword gatekeeper (WHOLE WORD ONLY to prevent "ai" matching "khai", "giai", "tai")
   for (const dw of DISTINCTIVE_WORDS) {
-    if (subjectWords.includes(dw)) {
-      if (!titleTokens.includes(dw) && !normTitle.includes(dw)) {
-        return false; // Subject is specific to this language/tech, title doesn't have it -> REJECT
-      }
+    if (subjectWords.includes(dw) && !titleTokens.includes(dw)) {
+      return 0;
     }
   }
-
-  // Also vice versa: if title has a distinctive word like "cpp", but subject does not -> REJECT
   for (const dw of DISTINCTIVE_WORDS) {
-    if (titleTokens.includes(dw)) {
-      if (!subjectWords.includes(dw)) {
-        return false;
-      }
+    if (titleTokens.includes(dw) && !subjectWords.includes(dw)) {
+      return 0;
     }
   }
 
-  // If both share a distinctive technical keyword (e.g. java, cpp, python), it's a confirmed match
-  const sharedDistinctive = DISTINCTIVE_WORDS.some(
-    (dw) => (subjectWords.includes(dw) || normSubject.includes(dw)) && (titleTokens.includes(dw) || normTitle.includes(dw))
-  );
-  if (sharedDistinctive) {
-    return true;
+  if (DISTINCTIVE_WORDS.some((dw) => subjectWords.includes(dw) && titleTokens.includes(dw))) {
+    return 75;
   }
 
-  // 4. Meaningful words matching:
-  // Remove stop words (cong, nghe, hoc, dai, cuong...)
-  const meaningfulSubjectWords = subjectWords.filter(
-    (w) => w.length >= 3 && !STOP_WORDS.has(w)
+  // 4. Meaningful word token matching (deduplicated, WHOLE WORD ONLY)
+  const uniqueSubjectWords = Array.from(
+    new Set(subjectWords.filter((w) => w.length >= 3 && !STOP_WORDS.has(w)))
   );
 
-  if (meaningfulSubjectWords.length === 0) {
-    return false;
+  if (uniqueSubjectWords.length === 0) {
+    return 0;
   }
 
-  // Check how many meaningful words appear in the title
-  const matchedCount = meaningfulSubjectWords.filter(
-    (w) => titleTokens.includes(w) || normTitle.includes(w)
-  ).length;
+  const matchedCount = uniqueSubjectWords.filter((w) => titleTokens.includes(w)).length;
 
-  if (meaningfulSubjectWords.length === 1) {
-    // Only 1 significant keyword (e.g., 'java', 'triet', 'logic')
-    return titleTokens.includes(meaningfulSubjectWords[0]) || normTitle.includes(meaningfulSubjectWords[0]);
+  if (uniqueSubjectWords.length === 1) {
+    return matchedCount === 1 ? 65 : 0;
   }
 
-  // For multi-word subjects (e.g., 'co so du lieu huong doi tuong'):
-  // At least 2 meaningful words must match and >= 60% of significant words
-  return matchedCount >= 2 && matchedCount / meaningfulSubjectWords.length >= 0.6;
+  const ratio = matchedCount / uniqueSubjectWords.length;
+  if (matchedCount >= 2 && ratio >= 0.6) {
+    return Math.round(50 + ratio * 20);
+  }
+
+  return 0;
+}
+
+/**
+ * Check if a quiz specifically matches a subject from the student exam schedule.
+ */
+export function isQuizMatchingSubject(quiz: QuizItem, subject: string): boolean {
+  return getSubjectMatchScore(quiz, subject) > 0;
+}
+
+function getDaysUntilExam(schedule: ScheduleItem): number {
+  if (schedule.date) {
+    const parts = schedule.date.split("/");
+    if (parts.length === 3) {
+      const day = parseInt(parts[0], 10);
+      const month = parseInt(parts[1], 10) - 1;
+      const year = parseInt(parts[2], 10);
+      const examDate = new Date(year, month, day);
+      if (!isNaN(examDate.getTime())) {
+        const now = new Date();
+        const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const diffDays = Math.ceil((examDate.getTime() - todayMidnight.getTime()) / (1000 * 60 * 60 * 24));
+        return diffDays;
+      }
+    }
+  }
+  if (schedule.countdownText) {
+    const m = schedule.countdownText.match(/(\d+)/);
+    if (m) return parseInt(m[1], 10);
+  }
+  return 99;
 }
 
 /**
  * Rank and annotate quizzes according to a student's exam schedules.
- * Ensures only real matches get highlighted with exam dates.
+ * Ensures only real matches get highlighted with exam dates, prioritizing match quality and urgency.
  */
 export function rankQuizzesBySchedule(
   quizzes: QuizItem[],
@@ -200,15 +238,18 @@ export function rankQuizzesBySchedule(
     let maxPriority = 0;
 
     for (const schedule of schedules) {
-      if (isQuizMatchingSubject(quiz, schedule.subject)) {
-        let priority = 10; // Base match
+      const matchScore = getSubjectMatchScore(quiz, schedule.subject);
+      if (matchScore > 0) {
+        let priority = matchScore;
 
         if (schedule.status === "today") {
-          priority = 100; // Exam is today
+          priority = 1000 + matchScore;
         } else if (schedule.status === "upcoming") {
-          priority = 50;  // Upcoming exam
+          const daysUntil = getDaysUntilExam(schedule);
+          const urgencyBonus = Math.max(0, 100 - Math.min(Math.max(daysUntil, 0), 100));
+          priority = 500 + urgencyBonus + matchScore;
         } else {
-          priority = 20;  // Passed exam
+          priority = 100 + matchScore;
         }
 
         if (priority > maxPriority) {
@@ -234,7 +275,6 @@ export function rankQuizzesBySchedule(
     };
   });
 
-  // Sort so highest recommendPriority is first, fallback to id desc
   return annotated.sort((a, b) => {
     const diff = (b.recommendPriority || 0) - (a.recommendPriority || 0);
     if (diff !== 0) return diff;
