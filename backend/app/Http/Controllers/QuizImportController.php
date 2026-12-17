@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Quiz;
 use App\Models\Question;
 use App\Models\Option;
+use App\Services\ImageStorageService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -64,17 +65,7 @@ class QuizImportController extends Controller
             }
         }
 
-        // ── 2. Trích xuất hình ảnh ra thư mục public/uploads ──
-        $destinationPath = public_path('uploads');
-        if (!file_exists($destinationPath)) {
-            mkdir($destinationPath, 0755, true);
-        }
-
-        $baseUrl = rtrim(config('app.url'), '/');
-        if (str_contains($baseUrl, 'localhost') && $request->getSchemeAndHttpHost()) {
-            $baseUrl = $request->getSchemeAndHttpHost();
-        }
-
+        // ── 2. Lưu trữ hình ảnh (Cloudinary hoặc fallback local public/uploads) ──
         $allowedExtensions = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
         $extractedImages = []; // rId => public_url
 
@@ -89,8 +80,8 @@ class QuizImportController extends Controller
                 $imgContent = $zip->getFromName($zipTarget);
                 if ($imgContent !== false && strlen($imgContent) > 0 && strlen($imgContent) <= 10 * 1024 * 1024) {
                     $uniqueName = 'docx_img_' . Str::random(20) . '_' . time() . '.' . $ext;
-                    file_put_contents($destinationPath . '/' . $uniqueName, $imgContent);
-                    $extractedImages[$rId] = $baseUrl . '/uploads/' . $uniqueName;
+                    $stored = ImageStorageService::store($imgContent, $uniqueName, $request);
+                    $extractedImages[$rId] = $stored['url'];
                 }
             }
         }

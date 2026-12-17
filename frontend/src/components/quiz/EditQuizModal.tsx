@@ -120,8 +120,11 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
       const res = await api.post("/upload/image", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      if (res.data?.success && res.data?.data?.url) {
-        setDraft((d) => ({ ...d, question_image: res.data.data.url }));
+      const uploadedUrl = res.data?.url || res.data?.data?.url;
+      if (res.data?.success && uploadedUrl) {
+        setDraft((d) => ({ ...d, question_image: uploadedUrl }));
+      } else {
+        alert(res.data?.message || "Máy chủ không trả về đường dẫn ảnh.");
       }
     } catch (err: any) {
       alert(err?.response?.data?.message || "Lỗi tải ảnh lên. Vui lòng thử lại.");
@@ -526,8 +529,11 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
       const res = await api.post("/upload/image", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      if (res.data?.success && res.data?.data?.url) {
-        setNewQuestion((d) => ({ ...d, question_image: res.data.data.url }));
+      const uploadedUrl = res.data?.url || res.data?.data?.url;
+      if (res.data?.success && uploadedUrl) {
+        setNewQuestion((d) => ({ ...d, question_image: uploadedUrl }));
+      } else {
+        alert(res.data?.message || "Máy chủ không trả về đường dẫn ảnh.");
       }
     } catch (err: any) {
       alert(err?.response?.data?.message || "Lỗi tải ảnh lên. Vui lòng thử lại.");

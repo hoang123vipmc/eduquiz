@@ -41,4 +41,11 @@ return [
         'redirect' => trim((string) env('GOOGLE_REDIRECT_URI', 'http://localhost:8000/api/v1/auth/callback/google'), " \t\n\r\0\x0B\"'"),
     ],
 
+    'cloudinary' => [
+        'cloud_name' => trim((string) env('CLOUDINARY_CLOUD_NAME', ''), " \t\n\r\0\x0B\"'"),
+        'api_key'    => trim((string) env('CLOUDINARY_API_KEY', ''), " \t\n\r\0\x0B\"'"),
+        'api_secret' => trim((string) env('CLOUDINARY_API_SECRET', ''), " \t\n\r\0\x0B\"'"),
+        'folder'     => trim((string) env('CLOUDINARY_FOLDER', 'openquiz'), " \t\n\r\0\x0B\"'"),
+    ],
+
 ];

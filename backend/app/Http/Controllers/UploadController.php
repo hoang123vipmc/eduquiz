@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ImageStorageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -42,24 +43,27 @@ class UploadController extends Controller
         $extension = $mimeToExt[$realMime] ?? 'jpg';
         $filename = 'img_' . Str::random(24) . '_' . time() . '.' . $extension;
 
-        $destinationPath = public_path('uploads');
-        if (!file_exists($destinationPath)) {
-            mkdir($destinationPath, 0755, true);
+        $binary = file_get_contents($file->getRealPath());
+        if ($binary === false) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không thể đọc dữ liệu ảnh tải lên.'
+            ], 500);
         }
 
-        $file->move($destinationPath, $filename);
-
-        $baseUrl = rtrim(config('app.url'), '/');
-        if (str_contains($baseUrl, 'localhost') && $request->getSchemeAndHttpHost()) {
-            $baseUrl = $request->getSchemeAndHttpHost();
-        }
-        $url = $baseUrl . '/uploads/' . $filename;
+        $stored = ImageStorageService::store($binary, $filename, $request);
 
         return response()->json([
             'success' => true,
             'message' => 'Tải ảnh lên thành công.',
-            'url'     => $url,
-            'path'    => '/uploads/' . $filename
+            'url'     => $stored['url'],
+            'path'    => $stored['path'],
+            'storage' => $stored['storage'],
+            'data'    => [
+                'url'     => $stored['url'],
+                'path'    => $stored['path'],
+                'storage' => $stored['storage'],
+            ],
         ]);
     }
 }

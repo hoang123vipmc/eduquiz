@@ -7,6 +7,7 @@ use App\Models\Question;
 use App\Http\Requests\StoreQuestionRequest;
 use App\Http\Resources\QuestionResource;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class QuestionController extends Controller
@@ -65,7 +66,13 @@ class QuestionController extends Controller
                 }
             }
 
+            $quiz->increment('total_questions');
+
             DB::commit();
+
+            Cache::forget('public_quizzes_default_v1');
+            Cache::forget("my_quizzes_user_{$quiz->user_id}_v1");
+            Cache::forget('admin_all_quizzes_v1');
 
             $request->attributes->set('quiz_owner_id', $quiz->user_id);
 
@@ -214,6 +221,9 @@ class QuestionController extends Controller
         if ($quiz->total_questions > 0) {
             $quiz->decrement('total_questions');
         }
+        Cache::forget('public_quizzes_default_v1');
+        Cache::forget("my_quizzes_user_{$quiz->user_id}_v1");
+        Cache::forget('admin_all_quizzes_v1');
 
         return response()->json([
             'success' => true,
