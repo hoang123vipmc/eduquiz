@@ -42,8 +42,14 @@ ENV APACHE_DOCUMENT_ROOT /var/www/html/public
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf
 RUN sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
 
-# Enable Apache mod_rewrite
-RUN a2enmod rewrite
+# Enable Apache mod_rewrite & Gzip compression for JSON/text API payloads
+RUN a2enmod rewrite deflate && \
+    printf '%s\n' \
+    '<IfModule mod_deflate.c>' \
+    '    AddOutputFilterByType DEFLATE application/json text/plain text/html text/css application/javascript' \
+    '</IfModule>' \
+    > /etc/apache2/conf-available/deflate-api.conf && \
+    a2enconf deflate-api
 
 # Hardening: Use official production php.ini & suppress server signatures
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" && \

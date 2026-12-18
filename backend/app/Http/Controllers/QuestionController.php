@@ -6,6 +6,7 @@ use App\Models\Quiz;
 use App\Models\Question;
 use App\Http\Requests\StoreQuestionRequest;
 use App\Http\Resources\QuestionResource;
+use App\Services\QuizQuestionCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -15,25 +16,27 @@ class QuestionController extends Controller
     public function index(Request $request, $quizId)
     {
         $quiz = Quiz::findOrFail($quizId);
+        $authUser = $request->user() ?? $request->user('sanctum');
+        $isAuthorizedViewer = $authUser !== null && (
+            (int) $authUser->id === (int) $quiz->user_id
+            || $authUser->role === 'admin'
+            || $authUser->isOwnerOrSuperAdmin()
+        );
 
         // ── Security: Private quiz questions only visible to owner or admin ─────────────
-        if ($quiz->visibility === 'private') {
-            $authUser = $request->user() ?? $request->user('sanctum');
-            if (!$authUser || ((int) $authUser->id !== (int) $quiz->user_id && $authUser->role !== 'admin' && !$authUser->isOwnerOrSuperAdmin())) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Không có quyền truy cập đề thi này.',
-                ], 403);
-            }
+        if ($quiz->visibility === 'private' && !$isAuthorizedViewer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Không có quyền truy cập đề thi này.',
+            ], 403);
         }
 
-        $questions = $quiz->questions()->with('options')->orderBy('order')->get();
-        $request->attributes->set('quiz_owner_id', $quiz->user_id);
+        $questions = QuizQuestionCache::getAll((int) $quiz->id);
 
         return response()->json([
             'success' => true,
             'message' => 'Lấy danh sách câu hỏi thành công.',
-            'data'    => QuestionResource::collection($questions)
+            'data'    => QuizQuestionCache::formatForClient($questions, $isAuthorizedViewer)
         ]);
     }
 
@@ -71,6 +74,7 @@ class QuestionController extends Controller
 
             DB::commit();
 
+            QuizQuestionCache::forget((int) $quiz->id);
             Cache::forget('public_quizzes_default_v1');
             Cache::forget("my_quizzes_user_{$quiz->user_id}_v1");
             Cache::forget('admin_all_quizzes_v1');
@@ -195,6 +199,7 @@ class QuestionController extends Controller
 
             DB::commit();
 
+            QuizQuestionCache::forget((int) $question->quiz_id);
             $request->attributes->set('quiz_owner_id', $question->quiz->user_id);
 
             return response()->json([
@@ -229,6 +234,7 @@ class QuestionController extends Controller
         if ($quiz->total_questions > 0) {
             $quiz->decrement('total_questions');
         }
+        QuizQuestionCache::forget((int) $quiz->id);
         Cache::forget('public_quizzes_default_v1');
         Cache::forget("my_quizzes_user_{$quiz->user_id}_v1");
         Cache::forget('admin_all_quizzes_v1');

@@ -7,6 +7,7 @@ use App\Models\QuizAttempt;
 use App\Models\Question;
 use App\Models\UserAnswer;
 use App\Models\Result;
+use App\Services\QuizQuestionCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -21,12 +22,12 @@ class AttemptController extends Controller
             'fresh' => 'nullable|boolean'
         ]);
 
-        $quiz = Quiz::findOrFail($request->quiz_id);
+        $quiz = Quiz::with('category:id,name')->findOrFail($request->quiz_id);
+        $authUser = $request->user();
 
         // ── Security: Private quiz only accessible by owner or admin ──────────
         if ($quiz->visibility === 'private') {
-            $user = $request->user();
-            if ($user->id !== $quiz->user_id && $user->role !== 'admin') {
+            if ((int) $authUser->id !== (int) $quiz->user_id && $authUser->role !== 'admin' && !$authUser->isOwnerOrSuperAdmin()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Bạn không có quyền làm đề thi riêng tư này.',
@@ -64,20 +65,23 @@ class AttemptController extends Controller
             $isUnlimited = $request->input('unlimited', false) || $request->mode === 'practice';
             $remainingTime = $isUnlimited ? null : $quiz->duration_minutes * 60;
 
-            // Xử lý rút ngẫu nhiên số lượng câu hỏi từ đề cương (ví dụ: 40, 60, 120 câu)
+            // Xử lý rút ngẫu nhiên số lượng câu hỏi từ bộ đề đã cache (tránh ORDER BY RANDOM() nặng DB)
+            $allQuestions = QuizQuestionCache::getAll((int) $quiz->id);
             $limit = (int) $request->input('question_limit', 0);
-            $totalInQuiz = $quiz->questions()->count();
+            $totalInQuiz = count($allQuestions);
 
             if ($limit > 0 && $limit < $totalInQuiz) {
-                $questionsCollection = $quiz->questions()->with('options')->inRandomOrder()->limit($limit)->get();
-                $questionIds = $questionsCollection->pluck('id')->values()->all();
+                $shuffled = $allQuestions;
+                shuffle($shuffled);
+                $selectedQuestions = array_slice($shuffled, 0, $limit);
+                $questionIds = array_column($selectedQuestions, 'id');
             } else {
-                $questionsCollection = $quiz->questions()->with('options')->orderBy('order')->orderBy('id')->get();
+                $selectedQuestions = $allQuestions;
                 $questionIds = null;
             }
 
             $attempt = QuizAttempt::create([
-                'user_id' => $request->user()->id,
+                'user_id' => $authUser->id,
                 'quiz_id' => $quiz->id,
                 'question_ids' => $questionIds,
                 'mode' => $request->mode,
@@ -86,12 +90,12 @@ class AttemptController extends Controller
                 'status' => 'doing'
             ]);
 
-            if ($attempt->mode === 'practice') {
-                $request->attributes->set('is_practice_mode', true);
-            }
-            $request->attributes->set('quiz_owner_id', $quiz->user_id);
+            $canSeeAnswer = $attempt->mode === 'practice'
+                || $authUser->role === 'admin'
+                || $authUser->isOwnerOrSuperAdmin()
+                || (int) $authUser->id === (int) $quiz->user_id;
 
-            // Trả về trạng thái bắt đầu và danh sách câu hỏi
+            // Trả về trạng thái bắt đầu, metadata đề thi và danh sách câu hỏi
             return response()->json([
                 'success' => true,
                 'message' => 'Bắt đầu làm bài.',
@@ -100,8 +104,13 @@ class AttemptController extends Controller
                     'mode' => $attempt->mode,
                     'remaining_time' => $attempt->remaining_time,
                     'elapsed_time' => 0,
-                    'total_questions' => $questionsCollection->count(),
-                    'questions' => \App\Http\Resources\QuestionResource::collection($questionsCollection)
+                    'quiz' => [
+                        'id' => $quiz->id,
+                        'title' => $quiz->title,
+                        'category' => $quiz->category?->name,
+                    ],
+                    'total_questions' => count($selectedQuestions),
+                    'questions' => QuizQuestionCache::formatForClient($selectedQuestions, $canSeeAnswer),
                 ]
             ]);
         });
@@ -109,7 +118,8 @@ class AttemptController extends Controller
 
     public function resume(Request $request, $id)
     {
-        $attempt = QuizAttempt::with('answers')->where('user_id', $request->user()->id)->findOrFail($id);
+        $authUser = $request->user();
+        $attempt = QuizAttempt::with(['answers', 'quiz.category:id,name'])->where('user_id', $authUser->id)->findOrFail($id);
 
         if ($attempt->status !== 'doing') {
             return response()->json([
@@ -118,12 +128,6 @@ class AttemptController extends Controller
                 'data' => ['status' => $attempt->status]
             ], 400);
         }
-
-        if ($attempt->mode === 'practice') {
-            $request->attributes->set('is_practice_mode', true);
-        }
-        
-        $request->attributes->set('quiz_owner_id', $attempt->quiz->user_id);
 
         if ($attempt->remaining_time !== null) {
             // Tính toán lại thời gian (Carbon 3: start->diffInSeconds(now()) trả về số dương)
@@ -138,13 +142,21 @@ class AttemptController extends Controller
             }
         }
 
-        // Cũng trả về luôn danh sách câu hỏi để giao diện lấy (bởi vì resume không có payload từ trước)
+        // Lấy câu hỏi từ cache theo bộ câu hỏi của phiên làm bài
         $quiz = $attempt->quiz;
-        $qQuery = $quiz->questions()->with('options')->orderBy('order')->orderBy('id');
+        $resumeQuestions = QuizQuestionCache::getAll((int) $quiz->id);
         if (!empty($attempt->question_ids)) {
-            $qQuery->whereIn('id', $attempt->question_ids);
+            $allowedMap = array_flip($attempt->question_ids);
+            $resumeQuestions = array_values(array_filter(
+                $resumeQuestions,
+                static fn (array $q): bool => isset($allowedMap[$q['id']])
+            ));
         }
-        $resumeQuestions = $qQuery->get();
+
+        $canSeeAnswer = $attempt->mode === 'practice'
+            || $authUser->role === 'admin'
+            || $authUser->isOwnerOrSuperAdmin()
+            || (int) $authUser->id === (int) $quiz->user_id;
 
         return response()->json([
             'success' => true,
@@ -154,9 +166,14 @@ class AttemptController extends Controller
                 'mode' => $attempt->mode,
                 'remaining_time' => $attempt->remaining_time,
                 'elapsed_time' => (int) max(0, $attempt->started_at->diffInSeconds(now())),
+                'quiz' => [
+                    'id' => $quiz->id,
+                    'title' => $quiz->title,
+                    'category' => $quiz->category?->name,
+                ],
                 'answers' => $attempt->answers()->pluck('option_id', 'question_id'),
-                'total_questions' => $resumeQuestions->count(),
-                'questions' => \App\Http\Resources\QuestionResource::collection($resumeQuestions)
+                'total_questions' => count($resumeQuestions),
+                'questions' => QuizQuestionCache::formatForClient($resumeQuestions, $canSeeAnswer),
             ]
         ]);
     }
@@ -421,24 +438,24 @@ class AttemptController extends Controller
 
             DB::commit();
 
-            // Setup attributes for practice mode
-            $request->attributes->set('is_practice_mode', true);
-
-            $quiz = $newAttempt->quiz;
-            $request->attributes->set('quiz_owner_id', $quiz->user_id);
+            $quiz = $newAttempt->quiz()->with('category:id,name')->first();
+            $cachedQuestions = QuizQuestionCache::getAll((int) $quiz->id);
 
             $allQuestionIds = !empty($oldAttempt->question_ids)
                 ? $oldAttempt->question_ids
-                : $quiz->questions()->pluck('id')->toArray();
+                : array_column($cachedQuestions, 'id');
             $wrongQuestionIds = array_values(array_diff($allQuestionIds, $correctQuestionIds));
 
             $answersMap = (object) $newAttempt->answers()->pluck('option_id', 'question_id')->toArray();
 
-            $questionsQuery = $quiz->questions()->with('options');
+            $targetQuestions = $cachedQuestions;
             if (!empty($newAttempt->question_ids)) {
-                $questionsQuery->whereIn('id', $newAttempt->question_ids);
+                $allowedMap = array_flip($newAttempt->question_ids);
+                $targetQuestions = array_values(array_filter(
+                    $cachedQuestions,
+                    static fn (array $q): bool => isset($allowedMap[$q['id']])
+                ));
             }
-            $targetQuestions = $questionsQuery->get();
 
             return response()->json([
                 'success' => true,
@@ -446,11 +463,16 @@ class AttemptController extends Controller
                 'data' => [
                     'attempt_id' => $newAttempt->id,
                     'quiz_id' => $quiz->id,
+                    'quiz' => [
+                        'id' => $quiz->id,
+                        'title' => $quiz->title,
+                        'category' => $quiz->category?->name,
+                    ],
                     'mode' => $newAttempt->mode,
                     'remaining_time' => null,
                     'answers' => $answersMap,
                     'wrong_question_ids' => $wrongQuestionIds,
-                    'questions' => \App\Http\Resources\QuestionResource::collection($targetQuestions)
+                    'questions' => QuizQuestionCache::formatForClient($targetQuestions, true),
                 ]
             ]);
         } catch (\Exception $e) {

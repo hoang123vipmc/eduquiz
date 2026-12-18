@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use App\Services\QuizQuestionCache;
 
 class QuizController extends Controller
 {
@@ -272,7 +273,9 @@ class QuizController extends Controller
         }
 
         $ownerId = $quiz->user_id;
+        $quizId = (int) $quiz->id;
         $quiz->delete();
+        QuizQuestionCache::forget($quizId);
         Cache::forget('public_quizzes_default_v1');
         Cache::forget("my_quizzes_user_{$ownerId}_v1");
         Cache::forget('admin_all_quizzes_v1');

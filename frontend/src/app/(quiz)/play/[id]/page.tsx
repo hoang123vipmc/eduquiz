@@ -31,7 +31,12 @@ import { cn } from "@/lib/utils";
 import { formatQuizDuration } from "@/lib/utils/time";
 import { FormattedText, cleanOptionPrefix } from "@/components/quiz/FormattedText";
 import { soundManager } from "@/lib/soundEffects";
-import { AskAIModal } from "@/components/quiz/AskAIModal";
+import dynamic from "next/dynamic";
+
+const AskAIModal = dynamic(
+  () => import("@/components/quiz/AskAIModal").then((mod) => mod.AskAIModal),
+  { ssr: false }
+);
 
 const QuizTimer = () => {
   const remainingTime = useQuizStore(s => s.remainingTime);
@@ -236,19 +241,6 @@ export default function QuizPlayerPage() {
       setTheme(themeParam);
     }
 
-    // Tải thông tin đề thi để hiển thị tiêu đề môn thi
-    try {
-      const { data } = await api.get(`/quizzes/${id}`);
-      if (data.success && data.data) {
-        setQuizInfo({
-          title: data.data.title,
-          category: data.data.category?.name
-        });
-      }
-    } catch (e) {
-      // Bỏ qua lỗi tải info nếu có
-    }
-
     // Đọc và phân tích cấu hình thời gian tự chuyển câu (xử lý an toàn '2s', '1.5s', 'off', v.v.)
     const rawDelay = params.get('delay');
     let parsedDelay = 0;
@@ -268,8 +260,10 @@ export default function QuizPlayerPage() {
     setAutoNextDelay(parsedDelay);
 
     try {
+      let attemptPayload: any = null;
       if (retryAttemptId) {
         const retryData = await retryWrong(Number(retryAttemptId));
+        attemptPayload = retryData;
         if (retryData && retryData.questions) {
           const answersMap = retryData.answers || {};
           const firstWrongIdx = retryData.questions.findIndex((q: any) => !answersMap[q.id]);
@@ -288,7 +282,7 @@ export default function QuizPlayerPage() {
           unlimitedTime: params.get('unlimited') === '1' || modeParam === 'practice' || !modeParam,
           questionLimit: limitParam
         };
-        await startQuiz(
+        attemptPayload = await startQuiz(
           Number(id), 
           config.mode, 
           config.unlimitedTime, 
@@ -297,6 +291,23 @@ export default function QuizPlayerPage() {
           true,
           config.questionLimit
         );
+      }
+
+      if (attemptPayload?.quiz?.title) {
+        setQuizInfo({
+          title: attemptPayload.quiz.title,
+          category: attemptPayload.quiz.category || undefined,
+        });
+      } else {
+        // Fallback không chặn quá trình mở câu hỏi nếu backend chưa trả metadata kèm theo
+        api.get(`/quizzes/${id}`).then(({ data }) => {
+          if (data.success && data.data) {
+            setQuizInfo({
+              title: data.data.title,
+              category: data.data.category?.name
+            });
+          }
+        }).catch(() => {});
       }
     } catch (error: any) {
       if (error.response?.status !== 401) {
@@ -1549,25 +1560,27 @@ export default function QuizPlayerPage() {
         </div>
       )}
 
-      {/* Hỏi AI Modal */}
-      <AskAIModal
-        isOpen={showAskAI}
-        onClose={() => setShowAskAI(false)}
-        questionText={currentQuestion.question_text}
-        options={currentQuestion.options}
-        initialMode={aiModalMode}
-        correctOptionText={
-          currentQuestion.options.find(
-            (o: any) => o.is_correct === 1 || o.is_correct === true || String(o.is_correct) === '1' || String(o.is_correct) === 'true'
-          )?.option_text
-        }
-        selectedOptionText={
-          answers[currentQuestion.id]
-            ? currentQuestion.options.find((o: any) => o.id === answers[currentQuestion.id])?.option_text
-            : undefined
-        }
-        quizTitle={quizInfo?.title}
-      />
+      {/* Hỏi AI Modal (lazy-loaded khi bấm mở để tối ưu tốc độ tải phòng thi) */}
+      {showAskAI && (
+        <AskAIModal
+          isOpen={showAskAI}
+          onClose={() => setShowAskAI(false)}
+          questionText={currentQuestion.question_text}
+          options={currentQuestion.options}
+          initialMode={aiModalMode}
+          correctOptionText={
+            currentQuestion.options.find(
+              (o: any) => o.is_correct === 1 || o.is_correct === true || String(o.is_correct) === '1' || String(o.is_correct) === 'true'
+            )?.option_text
+          }
+          selectedOptionText={
+            answers[currentQuestion.id]
+              ? currentQuestion.options.find((o: any) => o.id === answers[currentQuestion.id])?.option_text
+              : undefined
+          }
+          quizTitle={quizInfo?.title}
+        />
+      )}
 
       {/* Lightbox Modal phóng to ảnh câu hỏi */}
       {zoomedImage && (

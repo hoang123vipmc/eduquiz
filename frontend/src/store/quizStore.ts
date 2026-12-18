@@ -18,8 +18,15 @@ interface Question {
     explanation?: string;
 }
 
+interface QuizMetaInfo {
+    id: number;
+    title: string;
+    category?: string | null;
+}
+
 interface QuizState {
     attemptId: number | null;
+    quizInfo: QuizMetaInfo | null;
     questions: Question[];
     answers: Record<number, number>; // question_id -> option_id
     remainingTime: number | null;
@@ -29,7 +36,7 @@ interface QuizState {
     status: 'idle' | 'doing' | 'submitted';
     isPractice: boolean;
     
-    startQuiz: (quizId: number, mode: string, unlimited?: boolean, shuffleQuestions?: boolean, shuffleOptions?: boolean, fresh?: boolean, questionLimit?: number) => Promise<void>;
+    startQuiz: (quizId: number, mode: string, unlimited?: boolean, shuffleQuestions?: boolean, shuffleOptions?: boolean, fresh?: boolean, questionLimit?: number) => Promise<any>;
     retryWrong: (oldAttemptId: number) => Promise<any>;
     clearWrongAnswers: () => Promise<void>;
     resumeQuiz: (attemptId: number) => Promise<void>;
@@ -43,6 +50,7 @@ export const useQuizStore = create<QuizState>()(
     persist(
         (set, get) => ({
             attemptId: null,
+            quizInfo: null,
             questions: [],
             answers: {},
             remainingTime: null,
@@ -56,6 +64,7 @@ export const useQuizStore = create<QuizState>()(
                 // Luôn dọn dẹp state trước khi bắt đầu bài mới để không bị dính câu trả lời của phiên trước
                 set({
                     attemptId: null,
+                    quizInfo: null,
                     questions: [],
                     answers: {},
                     remainingTime: null,
@@ -127,6 +136,7 @@ export const useQuizStore = create<QuizState>()(
 
                     set({
                         attemptId: data.data.attempt_id,
+                        quizInfo: data.data.quiz ?? null,
                         questions: questions,
                         remainingTime: rem,
                         elapsedTime: elap,
@@ -136,7 +146,9 @@ export const useQuizStore = create<QuizState>()(
                         status: 'doing',
                         isPractice: data.data.mode === 'practice',
                     });
+                    return data.data;
                 }
+                return null;
             },
 
             resumeQuiz: async (attemptId) => {
@@ -148,6 +160,7 @@ export const useQuizStore = create<QuizState>()(
 
                     set({
                         attemptId: data.data.attempt_id,
+                        quizInfo: data.data.quiz ?? null,
                         remainingTime: rem,
                         elapsedTime: elap,
                         deadlineAt: rem !== null ? Date.now() + rem * 1000 : null,
@@ -168,6 +181,7 @@ export const useQuizStore = create<QuizState>()(
 
                     set({
                         attemptId: data.data.attempt_id,
+                        quizInfo: data.data.quiz ?? null,
                         status: 'doing',
                         questions: data.data.questions || [],
                         answers: data.data.answers ? { ...data.data.answers } : {},
@@ -234,6 +248,7 @@ export const useQuizStore = create<QuizState>()(
                         // Nộp bài thành công: Kết thúc dứt điểm phiên làm bài, giải phóng toàn bộ state và storage
                         set({
                             attemptId: null,
+                            quizInfo: null,
                             questions: [],
                             answers: {},
                             remainingTime: null,
@@ -273,6 +288,7 @@ export const useQuizStore = create<QuizState>()(
             clearQuiz: () => {
                 set({
                     attemptId: null,
+                    quizInfo: null,
                     questions: [],
                     answers: {},
                     remainingTime: null,
@@ -288,6 +304,7 @@ export const useQuizStore = create<QuizState>()(
             name: 'quiz-storage',
             partialize: (state) => ({ 
                 attemptId: state.attemptId, 
+                quizInfo: state.quizInfo,
                 answers: state.answers, 
                 status: state.status,
                 remainingTime: state.remainingTime,
