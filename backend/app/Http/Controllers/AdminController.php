@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\Result;
 use App\Models\QuizAttempt;
+use App\Http\Middleware\TrackTrafficMiddleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 
 class AdminController extends Controller
@@ -42,6 +44,173 @@ class AdminController extends Controller
                 'banned_users'   => $bannedUsers,
                 'admin_users'    => $adminUsers,
                 'user_trend'     => $userTrend,
+            ]
+        ]);
+    }
+
+    // ───────────────────────────────────────────────────────────────
+    //  LIVE MONITOR (Real-time sessions, active attempts, IPs, traffic)
+    // ───────────────────────────────────────────────────────────────
+
+    public function liveMonitor()
+    {
+        $nowTs = time();
+        $vnNow = now('Asia/Ho_Chi_Minh');
+        $store = Cache::store('file');
+
+        // 1. Online sessions (active within last 5 minutes)
+        $rawSessions = $store->get(TrackTrafficMiddleware::SESSIONS_KEY, []);
+        if (!is_array($rawSessions)) {
+            $rawSessions = [];
+        }
+
+        $cutoff = $nowTs - TrackTrafficMiddleware::ONLINE_WINDOW_SECONDS;
+        $onlineSessions = [];
+        $onlineUsers = 0;
+        $onlineGuests = 0;
+
+        foreach ($rawSessions as $entry) {
+            if (!is_array($entry) || (($entry['last_seen_at'] ?? 0) < $cutoff)) {
+                continue;
+            }
+            $isUser = ($entry['type'] ?? 'guest') === 'user';
+            if ($isUser) {
+                $onlineUsers++;
+            } else {
+                $onlineGuests++;
+            }
+            $entry['seconds_ago'] = max(0, $nowTs - (int) ($entry['last_seen_at'] ?? $nowTs));
+            $onlineSessions[] = $entry;
+        }
+
+        usort($onlineSessions, static fn (array $a, array $b): int => ($b['last_seen_at'] ?? 0) <=> ($a['last_seen_at'] ?? 0));
+
+        // 2. Active quiz attempts currently in progress
+        $activeAttempts = QuizAttempt::with(['user:id,name,email', 'quiz:id,title,total_questions'])
+            ->withCount('answers')
+            ->where('status', 'doing')
+            ->where('started_at', '>=', now()->subHours(4))
+            ->orderByDesc('started_at')
+            ->limit(50)
+            ->get()
+            ->map(static function (QuizAttempt $attempt): array {
+                $totalQuestions = (!empty($attempt->question_ids) && is_array($attempt->question_ids))
+                    ? count($attempt->question_ids)
+                    : (int) ($attempt->quiz?->total_questions ?? 0);
+
+                return [
+                    'id'              => $attempt->id,
+                    'user_name'       => $attempt->user?->name ?? 'Người dùng #' . $attempt->user_id,
+                    'user_email'      => $attempt->user?->email ?? '',
+                    'quiz_id'         => $attempt->quiz_id,
+                    'quiz_title'      => $attempt->quiz?->title ?? 'Đề thi #' . $attempt->quiz_id,
+                    'mode'            => $attempt->mode,
+                    'answered_count'  => (int) $attempt->answers_count,
+                    'total_questions' => $totalQuestions,
+                    'started_at'      => $attempt->started_at->timezone('Asia/Ho_Chi_Minh')->format('H:i:s d/m'),
+                    'elapsed_minutes' => (int) floor(max(0, $attempt->started_at->diffInSeconds(now())) / 60),
+                ];
+            })
+            ->values();
+
+        // 3. Recent HTTP requests & top IPs
+        $rawRequests = $store->get(TrackTrafficMiddleware::REQUESTS_KEY, []);
+        if (!is_array($rawRequests)) {
+            $rawRequests = [];
+        }
+
+        $ipStats = [];
+        foreach ($rawRequests as $req) {
+            if (!is_array($req)) {
+                continue;
+            }
+            $ip = (string) ($req['ip'] ?? 'unknown');
+            if (!isset($ipStats[$ip])) {
+                $ipStats[$ip] = [
+                    'ip'           => $ip,
+                    'requests'     => 0,
+                    'errors'       => 0,
+                    'bytes'        => 0,
+                    'last_seen_at' => (string) ($req['time'] ?? ''),
+                    'last_ts'      => (int) ($req['ts'] ?? 0),
+                    'user_name'    => $req['user_name'] ?? null,
+                    'device'       => (string) ($req['device'] ?? ''),
+                ];
+            }
+            $ipStats[$ip]['requests']++;
+            if ((int) ($req['status'] ?? 200) >= 400) {
+                $ipStats[$ip]['errors']++;
+            }
+            $ipStats[$ip]['bytes'] += (int) ($req['bytes'] ?? 0);
+            if (!$ipStats[$ip]['user_name'] && !empty($req['user_name'])) {
+                $ipStats[$ip]['user_name'] = $req['user_name'];
+            }
+        }
+
+        $topIps = array_values($ipStats);
+        usort($topIps, static fn (array $a, array $b): int => $b['requests'] <=> $a['requests']);
+        $topIps = array_slice($topIps, 0, 12);
+        $recentRequests = array_slice($rawRequests, 0, 50);
+
+        // 4. Per-minute traffic & bandwidth
+        $rawTraffic = $store->get(TrackTrafficMiddleware::TRAFFIC_KEY, []);
+        if (!is_array($rawTraffic)) {
+            $rawTraffic = [];
+        }
+
+        $cutoff15mKey = $vnNow->copy()->subMinutes(14)->format('Y-m-d H:i');
+        $cutoff60mKey = $vnNow->copy()->subMinutes(59)->format('Y-m-d H:i');
+
+        $requests15m = 0;
+        $errors15m = 0;
+        $bytes60m = 0;
+
+        foreach ($rawTraffic as $minuteKey => $bucket) {
+            if (!is_array($bucket)) {
+                continue;
+            }
+            $k = (string) $minuteKey;
+            if ($k >= $cutoff60mKey) {
+                $bytes60m += (int) ($bucket['bytes'] ?? 0);
+            }
+            if ($k >= $cutoff15mKey) {
+                $requests15m += (int) ($bucket['requests'] ?? 0);
+                $errors15m += (int) ($bucket['errors'] ?? 0);
+            }
+        }
+
+        $trafficPerMinute = [];
+        for ($i = 14; $i >= 0; $i--) {
+            $t = $vnNow->copy()->subMinutes($i);
+            $k = $t->format('Y-m-d H:i');
+            $bucket = $rawTraffic[$k] ?? ['requests' => 0, 'errors' => 0, 'bytes' => 0];
+            $trafficPerMinute[] = [
+                'minute'   => $t->format('H:i'),
+                'requests' => (int) ($bucket['requests'] ?? 0),
+                'errors'   => (int) ($bucket['errors'] ?? 0),
+                'bytes_kb' => round(((int) ($bucket['bytes'] ?? 0)) / 1024, 1),
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'data'    => [
+                'summary' => [
+                    'online_total'           => count($onlineSessions),
+                    'online_users'           => $onlineUsers,
+                    'online_guests'          => $onlineGuests,
+                    'active_attempts_count'  => $activeAttempts->count(),
+                    'requests_last_15m'      => $requests15m,
+                    'errors_last_15m'        => $errors15m,
+                    'bandwidth_last_60m_kb'  => round($bytes60m / 1024, 1),
+                    'cache_driver'           => config('cache.default'),
+                    'server_time'            => $vnNow->format('H:i:s d/m/Y'),
+                ],
+                'online_sessions'    => $onlineSessions,
+                'active_attempts'    => $activeAttempts,
+                'top_ips'            => $topIps,
+                'recent_requests'    => $recentRequests,
+                'traffic_per_minute' => $trafficPerMinute,
             ]
         ]);
     }

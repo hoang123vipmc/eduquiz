@@ -13,8 +13,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Gắn Security Headers vào toàn bộ API responses
+        // Tin tưởng proxy ngược (Render) để lấy đúng IP thực của người truy cập
+        $middleware->trustProxies(at: '*');
+
+        // Gắn Security Headers và bộ đếm truy cập nhẹ vào toàn bộ API responses
         $middleware->appendToGroup('api', \App\Http\Middleware\SecurityHeadersMiddleware::class);
+        $middleware->appendToGroup('api', \App\Http\Middleware\TrackTrafficMiddleware::class);
 
         $middleware->alias([
             'role' => \App\Http\Middleware\RoleMiddleware::class,

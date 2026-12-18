@@ -95,6 +95,7 @@ Route::prefix('v1')->group(function () {
         // ── Admin routes ──────────────────────────────────────────────
         Route::prefix('admin')->middleware('role:admin')->group(function () {
             Route::get('/overview',                       [\App\Http\Controllers\AdminController::class, 'overview']);
+            Route::get('/live-monitor',                   [\App\Http\Controllers\AdminController::class, 'liveMonitor']);
             Route::get('/users',                          [\App\Http\Controllers\AdminController::class, 'users']);
             Route::get('/users/{id}',                     [\App\Http\Controllers\AdminController::class, 'userDetail']);
             Route::patch('/users/{id}/toggle-ban',        [\App\Http\Controllers\AdminController::class, 'toggleBan']);

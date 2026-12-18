@@ -9,8 +9,9 @@ import {
   Users, ShieldCheck, Ban, KeyRound, Trash2, ChevronRight,
   RefreshCcw, Search, AlertCircle, CheckCircle2, Loader2,
   UserCog, X, Shield, GraduationCap, BookOpen,
-  ArrowLeft, TrendingUp
+  ArrowLeft, TrendingUp, Activity
 } from "lucide-react";
+import { LiveMonitorPanel } from "@/components/admin/LiveMonitorPanel";
 
 // ─────────────────────────────── Types ───────────────────────────────
 interface UserRow {
@@ -112,6 +113,7 @@ export default function AdminPage() {
     }
   }, [authUser, router]);
 
+  const [activeTab, setActiveTab] = useState<"users" | "live">("users");
   const [overview, setOverview] = useState<Overview | null>(null);
   const [users, setUsers] = useState<UserRow[]>([]);
 
@@ -331,17 +333,58 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex items-center gap-3.5 pb-4 border-b border-border">
-        <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
-          <UserCog className="w-5 h-5" />
+      {/* Header + Tab Switcher */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
+        <div className="flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+            {activeTab === "live" ? <Activity className="w-5 h-5" /> : <UserCog className="w-5 h-5" />}
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+              {activeTab === "live" ? "Giám sát trực tiếp" : "Quản lý người dùng"}
+            </h1>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+              {activeTab === "live"
+                ? "Theo dõi người online, bài đang làm, IP truy cập và lưu lượng hệ thống"
+                : "Xem và quản trị toàn bộ tài khoản trong hệ thống"}
+            </p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Quản lý người dùng</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">Xem và quản trị toàn bộ tài khoản trong hệ thống</p>
+
+        <div className="inline-flex p-1 rounded-xl bg-secondary/70 border border-border self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setActiveTab("users")}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+              activeTab === "users"
+                ? "bg-card text-foreground border border-border shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Users className="w-3.5 h-3.5" />
+            Quản lý người dùng
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("live")}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+              activeTab === "live"
+                ? "bg-card text-foreground border border-border shadow-2xs"
+                : "text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            Giám sát trực tiếp
+          </button>
         </div>
       </div>
 
+      {activeTab === "live" ? (
+        <LiveMonitorPanel />
+      ) : (
+        <>
       {/* Overview Stats */}
       {overview && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
@@ -685,6 +728,8 @@ export default function AdminPage() {
             </form>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );
