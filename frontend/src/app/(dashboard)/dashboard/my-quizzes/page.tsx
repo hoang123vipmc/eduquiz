@@ -40,6 +40,7 @@ import { PrintQuizModal } from "@/components/quiz/PrintQuizModal";
 import { EditQuizModal } from "@/components/quiz/EditQuizModal";
 import { useAuthStore } from "@/store/authStore";
 import { cn } from "@/lib/utils";
+import { isQuizMatchingSearch } from "@/lib/quizRecommendations";
 
 // Helper theme styling
 function getQuizTheme(title: string, categoryName?: string) {
@@ -137,8 +138,8 @@ export default function MyQuizzesPage() {
     return () => clearTimeout(handler);
   }, [search]);
 
-  const fetchQuizzes = async (query = debouncedSearch, isViewAll = adminViewAll) => {
-    const cacheKey = getCacheKey(user?.id, query, isViewAll);
+  const fetchQuizzes = async (_query = "", isViewAll = adminViewAll) => {
+    const cacheKey = getCacheKey(user?.id, "", isViewAll);
 
     // 1. Hiển thị cache ngay lập tức (0ms)
     try {
@@ -149,10 +150,9 @@ export default function MyQuizzesPage() {
       }
     } catch { /* ignore */ }
 
-    // 2. Fetch fresh data trong background
+    // 2. Fetch fresh data trong background (shortcut: client-side smart acronym search covers the 50 cached quizzes)
     try {
       const params = new URLSearchParams();
-      if (query) params.append("search", query);
 
       // Nếu là admin và đang chọn xem toàn bộ hệ thống
       if (user?.role === "admin" && isViewAll) {
@@ -179,9 +179,9 @@ export default function MyQuizzesPage() {
 
   useEffect(() => {
     if (user) {
-      fetchQuizzes(debouncedSearch, adminViewAll);
+      fetchQuizzes("", adminViewAll);
     }
-  }, [debouncedSearch, adminViewAll, user]);
+  }, [adminViewAll, user]);
 
   const [allCategories, setAllCategories] = useState<{ id: number; name: string; quizzes_count?: number }[]>([]);
 
@@ -237,12 +237,11 @@ export default function MyQuizzesPage() {
 
     // Tag filter (tìm trong title + description + category)
     if (activeTagFilter) {
-      const tag = activeTagFilter.toLowerCase();
-      result = result.filter((q) =>
-        q.title?.toLowerCase().includes(tag) ||
-        q.description?.toLowerCase().includes(tag) ||
-        q.category?.name?.toLowerCase().includes(tag)
-      );
+      result = result.filter((q) => isQuizMatchingSearch(q, activeTagFilter));
+    }
+
+    if (debouncedSearch.trim()) {
+      result = result.filter((q) => isQuizMatchingSearch(q, debouncedSearch));
     }
 
     if (sortBy === "questions") {
@@ -254,7 +253,7 @@ export default function MyQuizzesPage() {
     }
 
     return result;
-  }, [quizzes, selectedCategory, sortBy, activeTagFilter]);
+  }, [quizzes, selectedCategory, sortBy, activeTagFilter, debouncedSearch]);
 
   const handleStartQuiz = (config: any) => {
     if (!selectedQuiz) return;

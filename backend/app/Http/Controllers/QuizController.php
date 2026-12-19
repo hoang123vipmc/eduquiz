@@ -198,7 +198,8 @@ class QuizController extends Controller
         $quiz = Quiz::findOrFail($id);
 
         // Kiểm tra quyền (chỉ người tạo hoặc admin mới được chỉnh sửa)
-        if ($quiz->user_id !== $request->user()->id && $request->user()->role !== 'admin') {
+        $authUser = $request->user();
+        if ((int) $quiz->user_id !== (int) $authUser->id && $authUser->role !== 'admin' && !$authUser->isOwnerOrSuperAdmin()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Bạn không có quyền chỉnh sửa đề thi này.'
@@ -265,7 +266,8 @@ class QuizController extends Controller
         $quiz = Quiz::findOrFail($id);
         
         // Kiểm tra quyền (chỉ người tạo hoặc admin mới được xoá)
-        if ($quiz->user_id !== $request->user()->id && $request->user()->role !== 'admin') {
+        $authUser = $request->user();
+        if ((int) $quiz->user_id !== (int) $authUser->id && $authUser->role !== 'admin' && !$authUser->isOwnerOrSuperAdmin()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Bạn không có quyền xoá đề thi này.'

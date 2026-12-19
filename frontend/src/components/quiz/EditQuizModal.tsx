@@ -570,6 +570,11 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
   const [savingMeta, setSavingMeta] = useState(false);
   const [metaError, setMetaError] = useState("");
   const [metaSaved, setMetaSaved] = useState(false);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
+  const [savingTitle, setSavingTitle] = useState(false);
+  const [titleSaved, setTitleSaved] = useState(false);
+  const [titleError, setTitleError] = useState("");
   const [showAddQuestion, setShowAddQuestion] = useState(false);
   const [newQuestion, setNewQuestion] = useState<ReturnType<typeof blankQuestion>>(blankQuestion());
   const [addingQuestion, setAddingQuestion] = useState(false);
@@ -708,9 +713,45 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
     setActiveTab("questions");
     setQSearch("");
     setShowAddQuestion(false);
+    setEditingTitle(false);
+    setTitleDraft(quiz.title);
+    setTitleError("");
+    setTitleSaved(false);
     loadQuestions();
     loadCategories();
   }, [isOpen, quiz?.id, loadQuestions, loadCategories]);
+
+  const handleSaveTitle = async () => {
+    if (!quiz?.id) return;
+    const trimmed = titleDraft.trim();
+    if (!trimmed) {
+      setTitleError("Tên đề thi không được để trống.");
+      return;
+    }
+    if (trimmed === (metaDraft?.title || quiz.title)) {
+      setEditingTitle(false);
+      setTitleError("");
+      return;
+    }
+    setSavingTitle(true);
+    setTitleError("");
+    try {
+      const { data } = await api.put(`/quizzes/${quiz.id}`, { title: trimmed });
+      if (!data?.success) {
+        setTitleError(data?.message || "Đổi tên đề thất bại.");
+        return;
+      }
+      setMetaDraft((d) => (d ? { ...d, title: trimmed } : d));
+      setEditingTitle(false);
+      setTitleSaved(true);
+      setTimeout(() => setTitleSaved(false), 2500);
+      triggerNotifyUpdated();
+    } catch (err: any) {
+      setTitleError(err?.response?.data?.message || "Đổi tên đề thất bại.");
+    } finally {
+      setSavingTitle(false);
+    }
+  };
 
   const filteredQuestions = questions.filter(
     (q) => !qSearch || q.question_text.toLowerCase().includes(qSearch.toLowerCase())
@@ -883,8 +924,78 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
             <Pencil className="w-4 h-4" />
           </div>
           <div className="flex-1 min-w-0">
-            <h2 className="text-base font-bold text-foreground truncate">{quiz.title}</h2>
-            <p className="text-xs text-muted-foreground">{questions.length} câu hỏi trong đề</p>
+            {editingTitle ? (
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={titleDraft}
+                    onChange={(e) => setTitleDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleSaveTitle();
+                      } else if (e.key === "Escape") {
+                        setEditingTitle(false);
+                        setTitleError("");
+                      }
+                    }}
+                    disabled={savingTitle}
+                    autoFocus
+                    placeholder="Nhập tên đề thi mới..."
+                    className="flex-1 min-w-0 bg-background border border-primary/60 rounded-lg px-2.5 py-1 text-sm font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/25"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveTitle}
+                    disabled={savingTitle}
+                    className="px-2.5 py-1 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold flex items-center gap-1 disabled:opacity-60 shrink-0 cursor-pointer"
+                  >
+                    {savingTitle ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                    Lưu
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTitle(false);
+                      setTitleError("");
+                    }}
+                    disabled={savingTitle}
+                    className="px-2 py-1 border border-border rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-muted shrink-0 cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                </div>
+                {titleError && <p className="text-[11px] text-destructive">{titleError}</p>}
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-2 min-w-0">
+                  <h2 className="text-base font-bold text-foreground truncate">
+                    {metaDraft?.title || quiz.title}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTitleDraft(metaDraft?.title || quiz.title);
+                      setTitleError("");
+                      setEditingTitle(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-border bg-background hover:bg-muted text-[11px] font-medium text-muted-foreground hover:text-primary transition-colors shrink-0 cursor-pointer"
+                    title="Đổi tên đề thi"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span className="hidden sm:inline">Đổi tên</span>
+                  </button>
+                  {titleSaved && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Đã đổi tên!
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">{questions.length} câu hỏi trong đề</p>
+              </>
+            )}
           </div>
           <button
             onClick={onClose}

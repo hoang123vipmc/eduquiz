@@ -40,7 +40,8 @@ import { cn } from "@/lib/utils";
 import { 
   rankQuizzesBySchedule, 
   RecommendedQuiz, 
-  isQuizMatchingSubject, 
+  isQuizMatchingSubject,
+  isQuizMatchingSearch,
   ScheduleItem 
 } from "@/lib/quizRecommendations";
 
@@ -156,23 +157,21 @@ export default function QuizzesPage() {
     return () => clearTimeout(handler);
   }, [search]);
 
-  const fetchQuizzes = async (query = debouncedSearch) => {
-    // Chỉ bật skeleton nếu chưa có cache hoặc đang tìm kiếm
+  const fetchQuizzes = async () => {
+    // Chỉ bật skeleton nếu chưa có cache
     const hasCached = !!sessionStorage.getItem('openquiz_cached_quizzes');
-    if (!hasCached || query) {
+    if (!hasCached) {
       setLoading(true);
     }
     try {
-      const url = query ? `/quizzes?search=${encodeURIComponent(query)}` : '/quizzes';
-      const { data } = await api.get(url);
+      // shortcut: client-side smart acronym search covers the 50 cached public quizzes; switch to server-side search if total exceeds 50
+      const { data } = await api.get('/quizzes');
       if (data.success) {
         const quizzesList = Array.isArray(data.data) ? data.data : data.data.data;
         setQuizzes(quizzesList || []);
-        if (!query) {
-          try {
-            sessionStorage.setItem('openquiz_cached_quizzes', JSON.stringify(quizzesList || []));
-          } catch {}
-        }
+        try {
+          sessionStorage.setItem('openquiz_cached_quizzes', JSON.stringify(quizzesList || []));
+        } catch {}
       }
     } catch (error) {
       console.error("Lỗi tải danh sách đề thi", error);
@@ -182,8 +181,8 @@ export default function QuizzesPage() {
   };
 
   useEffect(() => {
-    fetchQuizzes(debouncedSearch);
-  }, [debouncedSearch]);
+    fetchQuizzes();
+  }, []);
 
   const [allCategories, setAllCategories] = useState<{ id: number; name: string; quizzes_count?: number }[]>([]);
 
@@ -241,6 +240,10 @@ export default function QuizzesPage() {
       result = result.filter((q) => isQuizMatchingSubject(q, activeSubjectFilter));
     }
 
+    if (debouncedSearch.trim()) {
+      result = result.filter((q) => isQuizMatchingSearch(q, debouncedSearch));
+    }
+
     // Annotate quizzes with recommendation priorities based on exam schedule
     const annotated = rankQuizzesBySchedule(result, schedules);
 
@@ -254,7 +257,7 @@ export default function QuizzesPage() {
       // Default newest by id
       return [...annotated].sort((a, b) => b.id - a.id);
     }
-  }, [quizzes, selectedCategory, activeSubjectFilter, sortBy, schedules]);
+  }, [quizzes, selectedCategory, activeSubjectFilter, debouncedSearch, sortBy, schedules]);
 
   const handleStartQuiz = (config: any) => {
     if (!selectedQuiz) return;
