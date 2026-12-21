@@ -52,37 +52,63 @@ class QuizImportController extends Controller
             $zip->close();
             return response()->json(['success' => false, 'message' => 'File không đúng định dạng Word.'], 400);
         }
+        $docStat = $zip->statIndex($docIndex);
+        if (!$docStat || (int) ($docStat['size'] ?? 0) > 15 * 1024 * 1024) {
+            $zip->close();
+            return response()->json(['success' => false, 'message' => 'Nội dung file Word sau giải nén vượt quá giới hạn 15MB.'], 422);
+        }
         $xml = $zip->getFromIndex($docIndex);
 
         // ── 1. Đọc relationships để tìm ánh xạ hình ảnh (rId => path trong zip) ──
         $rels = [];
-        $relsXml = $zip->getFromName('word/_rels/document.xml.rels');
-        if ($relsXml) {
-            if (preg_match_all('/<Relationship\s+[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/i', $relsXml, $matches, PREG_SET_ORDER)) {
-                foreach ($matches as $m) {
-                    $rels[$m[1]] = $m[2];
+        $relsIndex = $zip->locateName('word/_rels/document.xml.rels');
+        if ($relsIndex !== false) {
+            $relsStat = $zip->statIndex($relsIndex);
+            if ($relsStat && (int) ($relsStat['size'] ?? 0) <= 2 * 1024 * 1024) {
+                $relsXml = $zip->getFromIndex($relsIndex);
+                if ($relsXml && preg_match_all('/<Relationship\s+[^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/i', $relsXml, $matches, PREG_SET_ORDER)) {
+                    foreach ($matches as $m) {
+                        $rels[$m[1]] = $m[2];
+                    }
                 }
             }
         }
 
-        // ── 2. Lưu trữ hình ảnh (Cloudinary hoặc fallback local public/uploads) ──
+        // ── 2. Lưu trữ hình ảnh (chống Zip Bomb & path traversal, tối đa 40 ảnh) ──
         $allowedExtensions = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
         $extractedImages = []; // rId => public_url
+        $maxImages = 40;
+        $maxImageBytes = 5 * 1024 * 1024;
 
         foreach ($rels as $rId => $target) {
+            if (count($extractedImages) >= $maxImages) {
+                break;
+            }
+            if (str_contains($target, '..') || str_contains($target, '\\') || str_contains($target, '://')) {
+                continue;
+            }
+
             $zipTarget = ltrim($target, '/');
             if (!str_starts_with($zipTarget, 'word/')) {
                 $zipTarget = 'word/' . ltrim($zipTarget, './');
             }
 
             $ext = strtolower(pathinfo($zipTarget, PATHINFO_EXTENSION));
-            if (in_array($ext, $allowedExtensions)) {
-                $imgContent = $zip->getFromName($zipTarget);
-                if ($imgContent !== false && strlen($imgContent) > 0 && strlen($imgContent) <= 10 * 1024 * 1024) {
-                    $uniqueName = 'docx_img_' . Str::random(20) . '_' . time() . '.' . $ext;
-                    $stored = ImageStorageService::store($imgContent, $uniqueName, $request);
-                    $extractedImages[$rId] = $stored['url'];
-                }
+            if (!in_array($ext, $allowedExtensions, true)) {
+                continue;
+            }
+
+            $imgStat = $zip->statName($zipTarget);
+            $imgSize = (int) ($imgStat['size'] ?? 0);
+            if (!$imgStat || $imgSize <= 0 || $imgSize > $maxImageBytes) {
+                continue;
+            }
+
+            $imgContent = $zip->getFromName($zipTarget);
+            if ($imgContent !== false && strlen($imgContent) > 0 && strlen($imgContent) <= $maxImageBytes) {
+                $uniqueName = 'docx_img_' . Str::random(20) . '_' . time() . '.' . $ext;
+                $stored = ImageStorageService::store($imgContent, $uniqueName, $request);
+                $extractedImages[$rId] = $stored['url'];
             }
         }
 
@@ -113,12 +139,21 @@ class QuizImportController extends Controller
 
     public function importText(Request $request)
     {
+        if ($request->has('cover_image') && is_string($request->input('cover_image'))) {
+            $trimmedCover = trim($request->input('cover_image'));
+            $request->merge(['cover_image' => $trimmedCover !== '' ? $trimmedCover : null]);
+        }
+
         $request->validate([
             'title'         => 'required|string|max:255',
             'text'          => 'required|string|max:200000', // max ~200KB text
             'category_id'   => 'nullable|integer|exists:categories,id',
             'category_name' => 'nullable|string|max:255',
-            'cover_image'   => 'nullable|string',
+            'cover_image'   => ['nullable', 'string', 'max:2048', function ($attr, $value, $fail) {
+                if ($value && !preg_match('#^(https?://|/images/|/uploads/|data:image/(jpeg|png|webp|gif);base64,)#i', $value)) {
+                    $fail('Ảnh bìa phải là URL hợp lệ (http/https) hoặc ảnh tải lên hệ thống.');
+                }
+            }],
             'description'   => 'nullable|string|max:1000',
         ]);
 

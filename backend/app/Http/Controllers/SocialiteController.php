@@ -4,15 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
-use Laravel\Socialite\Facades\Socialite;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Laravel\Socialite\Facades\Socialite;
 
 class SocialiteController extends Controller
 {
     public function redirect(Request $request, $provider)
     {
+        $frontendUrl = rtrim((string) (config('app.frontend_url') ?: 'https://openquiz-free.vercel.app'), '/');
+
         if ($provider !== 'google') {
             if ($request->wantsJson()) {
                 return response()->json([
@@ -20,7 +22,7 @@ class SocialiteController extends Controller
                     'message' => 'Phương thức đăng nhập không được hỗ trợ.'
                 ], 400);
             }
-            return redirect()->away(rtrim(config('app.frontend_url') ?: 'https://openquiz-free.vercel.app', '/') . '/login?error=unsupported_provider');
+            return redirect()->away($frontendUrl . '/login?error=unsupported_provider');
         }
 
         $targetUrl = Socialite::driver($provider)->stateless()->redirect()->getTargetUrl();
@@ -37,7 +39,7 @@ class SocialiteController extends Controller
 
     public function callback(Request $request, $provider)
     {
-        $frontendUrl = rtrim(config('app.frontend_url') ?: env('FRONTEND_URL') ?: 'https://openquiz-free.vercel.app', '/');
+        $frontendUrl = rtrim((string) (config('app.frontend_url') ?: 'https://openquiz-free.vercel.app'), '/');
 
         if ($provider !== 'google') {
             return redirect()->away($frontendUrl . '/login?error=unsupported_provider');
@@ -46,13 +48,12 @@ class SocialiteController extends Controller
         try {
             $socialUser = Socialite::driver($provider)->stateless()->user();
             $socialEmail = strtolower(trim((string) $socialUser->getEmail()));
-            
+
             $user = User::where('email', $socialEmail)->first();
 
             if (!$user) {
-                $adminEmail = config('app.admin_email') ?: env('ADMIN_EMAIL');
-                $isOwner = ($adminEmail && $socialEmail === strtolower($adminEmail))
-                    || $socialEmail === 'hoangdeptraivodich12@gmail.com';
+                $adminEmail = strtolower(trim((string) config('app.admin_email', '')));
+                $isOwner = $adminEmail !== '' && $socialEmail !== '' && hash_equals($adminEmail, $socialEmail);
                 $role = $isOwner ? 'admin' : 'student';
 
                 $userName = $socialUser->getName() ?: $socialUser->getNickname();
@@ -91,11 +92,11 @@ class SocialiteController extends Controller
                 $user->save();
             }
 
-            $token = $user->createToken('auth_token')->plainTextToken;
+            // Issue a single-use short-lived exchange code instead of placing the bearer token in the URL.
+            $code = Str::random(64);
+            Cache::store('file')->put('oauth_code_' . $code, (int) $user->id, 60);
 
-            // Chuyển hướng về frontend kèm token
-            return redirect()->away($frontendUrl . '/auth/callback?token=' . $token);
-            
+            return redirect()->away($frontendUrl . '/auth/callback?code=' . $code);
         } catch (\Throwable $e) {
             \Log::error('OAuth login failed: ' . $e->getMessage() . "\n" . $e->getTraceAsString());
 
@@ -108,5 +109,45 @@ class SocialiteController extends Controller
 
             return redirect()->away($frontendUrl . '/login?error=oauth_failed');
         }
+    }
+
+    public function exchangeCode(Request $request)
+    {
+        $validated = $request->validate([
+            'code' => 'required|string|size:64',
+        ]);
+
+        $userId = Cache::store('file')->pull('oauth_code_' . $validated['code']);
+        if (!$userId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Mã xác thực Google không hợp lệ hoặc đã hết hạn.',
+            ], 401);
+        }
+
+        $user = User::find($userId);
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tài khoản không tồn tại.',
+            ], 401);
+        }
+
+        if ($user->is_banned) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tài khoản của bạn đã bị khóa.',
+            ], 403);
+        }
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'token' => $token,
+                'user' => $user,
+            ],
+        ]);
     }
 }

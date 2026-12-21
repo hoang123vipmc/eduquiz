@@ -16,13 +16,12 @@ return [
 
     'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 
-    'allowed_origins' => array_filter([
-        'http://localhost:3000',
-        'http://127.0.0.1:3000',
+    'allowed_origins' => array_values(array_unique(array_filter([
+        env('APP_ENV', 'production') !== 'production' ? 'http://localhost:3000' : null,
+        env('APP_ENV', 'production') !== 'production' ? 'http://127.0.0.1:3000' : null,
         'https://openquiz-free.vercel.app',
-        'https://eduquiz-delta.vercel.app', // Keep old domain for transition
-        env('FRONTEND_URL'),
-    ]),
+        env('FRONTEND_URL') ? rtrim((string) env('FRONTEND_URL'), '/') : null,
+    ]))),
 
     'allowed_origins_patterns' => [],
 

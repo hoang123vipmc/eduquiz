@@ -18,10 +18,15 @@ Route::prefix('v1')->group(function () {
         return response()->json(['status' => 'healthy', 'service' => 'OpenQuiz API v1']);
     });
 
-    // ── Rate limit: 120 attempts per minute per IP on auth (chịu tải tốt cho phòng thi / mạng dùng chung IP) ──
-    Route::middleware('throttle:120,1')->group(function () {
+    // ── Rate limit: chặt riêng cho register (15 req/phút), login giữ 120 req/phút cho phòng thi ──
+    Route::middleware('throttle:15,1')->group(function () {
         Route::post('/auth/register', [AuthController::class, 'register']);
+    });
+    Route::middleware('throttle:120,1')->group(function () {
         Route::post('/auth/login',    [AuthController::class, 'login']);
+    });
+    Route::middleware('throttle:30,1')->group(function () {
+        Route::post('/auth/exchange-code', [\App\Http\Controllers\SocialiteController::class, 'exchangeCode']);
     });
 
     // OAuth

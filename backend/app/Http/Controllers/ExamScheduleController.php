@@ -53,10 +53,10 @@ class ExamScheduleController extends Controller
             ]);
 
         } catch (\Exception $e) {
+            \Log::error('ExamScheduleController lookup error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
                 'message' => 'Lỗi kết nối khi tra cứu lịch thi HUBT.',
-                'error' => $e->getMessage()
             ], 500);
         }
     }
@@ -114,8 +114,7 @@ class ExamScheduleController extends Controller
     private function lookupFit($msv)
     {
         try {
-            $response = Http::withoutVerifying()
-                ->retry(2, 600)
+            $response = Http::retry(2, 600)
                 ->timeout(12)
                 ->withHeaders([
                     'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
@@ -277,8 +276,7 @@ class ExamScheduleController extends Controller
     {
         try {
             $targetUrl = 'https://itc.hubt.edu.vn/tra-cuu/lich-thi?msv=' . urlencode($msv);
-            $response = Http::withoutVerifying()
-                ->timeout(8)
+            $response = Http::timeout(8)
                 ->withHeaders([
                     'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
                     'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',

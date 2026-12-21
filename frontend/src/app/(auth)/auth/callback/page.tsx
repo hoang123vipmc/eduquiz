@@ -4,6 +4,7 @@ import React, { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import api from "@/lib/axios";
+import { getSafeRedirectPath } from "@/lib/safeRedirect";
 import { Loader2, AlertCircle } from "lucide-react";
 
 function AuthCallbackContent() {
@@ -13,8 +14,14 @@ function AuthCallbackContent() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const token = searchParams.get("token");
+    const code = searchParams.get("code");
+    const legacyToken = searchParams.get("token");
     const errorParam = searchParams.get("error");
+
+    if (typeof window !== "undefined" && (code || legacyToken)) {
+      // Remove auth parameters from the URL bar / history immediately.
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
 
     if (errorParam) {
       if (errorParam === "banned") {
@@ -25,26 +32,47 @@ function AuthCallbackContent() {
       return;
     }
 
-    if (!token) {
+    if (!code && !legacyToken) {
       setError("Không tìm thấy mã xác thực phiên đăng nhập.");
       return;
     }
 
     const completeGoogleLogin = async () => {
       try {
-        localStorage.setItem("auth_token", token);
-        const { data } = await api.get("/user");
-        if (data.success && data.data) {
-          login(token, data.data);
-          const redirectTarget = typeof window !== 'undefined' ? (sessionStorage.getItem("auth_redirect") || "/dashboard") : "/dashboard";
-          if (typeof window !== 'undefined') {
+        let token = "";
+        let userData = null;
+
+        if (code) {
+          const { data } = await api.post("/auth/exchange-code", { code });
+          if (data?.success && data?.data?.token && data?.data?.user) {
+            token = data.data.token;
+            userData = data.data.user;
+          }
+        } else if (legacyToken) {
+          // shortcut: temporary fallback during Render deploy transition; remove once backend only emits ?code=
+          localStorage.setItem("auth_token", legacyToken);
+          const { data } = await api.get("/user");
+          if (data?.success && data?.data) {
+            token = legacyToken;
+            userData = data.data;
+          }
+        }
+
+        if (token && userData) {
+          // TODO(security): migrate from localStorage Bearer token to HttpOnly cookie when frontend and API share one root domain.
+          login(token, userData);
+          const redirectTarget = getSafeRedirectPath(
+            typeof window !== "undefined" ? sessionStorage.getItem("auth_redirect") : null,
+            "/dashboard"
+          );
+          if (typeof window !== "undefined") {
             sessionStorage.removeItem("auth_redirect");
           }
           router.replace(redirectTarget);
         } else {
           setError("Không thể lấy thông tin tài khoản người dùng.");
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Lỗi xác thực người dùng Google:", err);
         setError("Phiên đăng nhập không hợp lệ hoặc đã hết hạn.");
       }

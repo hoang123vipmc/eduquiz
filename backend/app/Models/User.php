@@ -48,9 +48,8 @@ class User extends Authenticatable
      */
     public function isOwnerOrSuperAdmin(): bool
     {
-        $adminEmail = config('app.admin_email') ?: env('ADMIN_EMAIL');
-        $email = strtolower($this->email ?? '');
-        return ($adminEmail && $email === strtolower($adminEmail))
-            || $email === 'hoangdeptraivodich12@gmail.com';
+        $adminEmail = trim((string) config('app.admin_email', ''));
+        $email = strtolower(trim((string) ($this->email ?? '')));
+        return $adminEmail !== '' && $email !== '' && hash_equals(strtolower($adminEmail), $email);
     }
 }

@@ -1,16 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "crypto";
 
-// In-memory rate limiting: 12 requests per minute per IP
-const ipRateLimitMap = new Map<string, { count: number; resetAt: number }>();
+// shortcut: in-memory rate limiting & auth cache reset on serverless cold starts; switch to Upstash Redis for strict multi-instance enforcement
+const userRateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const verifiedTokenCache = new Map<string, { userId: string; expiresAt: number }>();
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 12;
+const TOKEN_CACHE_TTL_MS = 5 * 60 * 1000;
 
-function checkRateLimit(ip: string): boolean {
+function checkRateLimit(userKey: string): boolean {
   const now = Date.now();
-  const entry = ipRateLimitMap.get(ip);
+  const entry = userRateLimitMap.get(userKey);
 
   if (!entry || now > entry.resetAt) {
-    ipRateLimitMap.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    userRateLimitMap.set(userKey, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
     return true;
   }
 
@@ -22,12 +25,56 @@ function checkRateLimit(ip: string): boolean {
   return true;
 }
 
-// Cleanup rate limit map every 5 minutes
+async function verifyBearerToken(token: string): Promise<string | null> {
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const cached = verifiedTokenCache.get(tokenHash);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.userId;
+  }
+
+  const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1").replace(/\/+$/, "");
+  try {
+    const res = await fetch(`${apiBase}/user`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(5000),
+      cache: "no-store",
+    });
+
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    const id = json?.data?.id;
+    if (!json?.success || !id) return null;
+
+    const userId = String(id);
+    verifiedTokenCache.set(tokenHash, {
+      userId,
+      expiresAt: Date.now() + TOKEN_CACHE_TTL_MS,
+    });
+    if (verifiedTokenCache.size > 500) {
+      const oldest = verifiedTokenCache.keys().next().value;
+      if (oldest) verifiedTokenCache.delete(oldest);
+    }
+    return userId;
+  } catch {
+    return null;
+  }
+}
+
+// Cleanup rate limit & token caches every 5 minutes
 setInterval(() => {
   const now = Date.now();
-  for (const [ip, entry] of ipRateLimitMap.entries()) {
+  for (const [k, entry] of userRateLimitMap.entries()) {
     if (now > entry.resetAt) {
-      ipRateLimitMap.delete(ip);
+      userRateLimitMap.delete(k);
+    }
+  }
+  for (const [k, entry] of verifiedTokenCache.entries()) {
+    if (now > entry.expiresAt) {
+      verifiedTokenCache.delete(k);
     }
   }
 }, 5 * 60 * 1000);
@@ -47,17 +94,33 @@ const CANDIDATE_MODELS = [
 ];
 
 export async function POST(request: NextRequest) {
-  // 1. Rate Limiting Check
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anonymous";
-  if (!checkRateLimit(ip)) {
+  // 1. Authentication Check (require valid Sanctum Bearer token)
+  const authHeader = request.headers.get("authorization") || "";
+  const match = authHeader.match(/^Bearer\s+(\S+)$/i);
+  if (!match) {
+    return NextResponse.json(
+      { success: false, message: "Vui lòng đăng nhập để sử dụng trợ lý phân tích AI." },
+      { status: 401 }
+    );
+  }
+  const userId = await verifyBearerToken(match[1]);
+  if (!userId) {
+    return NextResponse.json(
+      { success: false, message: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn." },
+      { status: 401 }
+    );
+  }
+
+  // 2. Rate Limiting Check (keyed by verified user ID)
+  if (!checkRateLimit(userId)) {
     return NextResponse.json(
       { success: false, message: "Bạn đã gửi quá nhiều yêu cầu hỏi AI. Vui lòng chờ 1 phút rồi thử lại." },
       { status: 429 }
     );
   }
 
-  // 2. Secret Key from Server Environment
-  const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+  // 3. Secret Key strictly from server-only environment variable
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
       { success: false, message: "Hệ thống chưa cấu hình Gemini API Key trên máy chủ." },

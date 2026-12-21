@@ -19,8 +19,7 @@ export default function AdminNotificationsPage() {
   
   const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const isSuperAdmin = authUser?.role === "admin" 
-    || authUser?.email === "hoangdeptraivodich12@gmail.com";
+  const isSuperAdmin = authUser?.role === "admin";
 
   useEffect(() => {
     if (isSuperAdmin) {

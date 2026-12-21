@@ -78,8 +78,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
     { name: "Cài đặt", href: "/dashboard/settings", icon: Settings },
   ];
 
-  const isSuperAdmin = user?.role === "admin" 
-    || user?.email === "hoangdeptraivodich12@gmail.com";
+  const isSuperAdmin = user?.role === "admin";
 
   const links = isSuperAdmin ? adminLinks : studentLinks;
 

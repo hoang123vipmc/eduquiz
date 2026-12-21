@@ -84,10 +84,7 @@ export function NotificationDropdown() {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const isOwnerOrAdmin = useMemo(() => {
-    return (
-      user?.role === "admin" ||
-      user?.email === "hoangdeptraivodich12@gmail.com"
-    );
+    return user?.role === "admin";
   }, [user]);
 
   const getReadIds = (): string[] => {

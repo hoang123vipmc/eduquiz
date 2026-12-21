@@ -219,11 +219,11 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
       <div 
         className={cn(
           "bg-card rounded-[20px] shadow-[0_8px_30px_rgba(0,0,0,0.4)] border border-border overflow-hidden flex flex-col w-full transition-all",
-          step === 2 ? "h-[90dvh] max-h-[850px] max-w-5xl" : "max-h-[90dvh] max-w-[560px]"
+          step === 2 ? "h-[90vh] max-h-[850px] max-w-5xl" : "h-auto max-w-[560px]"
         )}
       >
         
@@ -254,7 +254,7 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
 
         {/* Body */}
         {step === 1 ? (
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5">
+          <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
             <div className="space-y-2">
               <label className="text-sm font-medium text-foreground">Quiz Title</label>
               <input 
@@ -450,7 +450,7 @@ export function ImportQuizModal({ isOpen, onClose, onSuccess }: ImportQuizModalP
             <div className="space-y-2">
               <label className="text-sm font-medium text-foreground">Tải lên file Word (.docx)</label>
               <div className={cn(
-                "relative border-2 border-dashed rounded-xl p-6 sm:p-8 transition-colors flex flex-col items-center justify-center gap-4 text-center cursor-pointer",
+                "relative border-2 border-dashed rounded-xl p-8 transition-colors flex flex-col items-center justify-center gap-4 text-center cursor-pointer",
                 file ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 bg-secondary/40",
                 loading && "opacity-50 pointer-events-none"
               )}>

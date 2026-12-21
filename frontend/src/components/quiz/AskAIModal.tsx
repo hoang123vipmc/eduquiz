@@ -69,9 +69,13 @@ export function AskAIModal({
     abortRef.current = new AbortController();
 
     try {
+      const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       const res = await fetch("/api/ai/ask", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         signal: abortRef.current.signal,
         body: JSON.stringify({
           mode: m,

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useAuthStore } from "@/store/authStore";
 import axios from "axios";
 import api from "@/lib/axios";
+import { getSafeRedirectPath } from "@/lib/safeRedirect";
 import { Sparkles } from "lucide-react";
 
 export default function LoginPage() {
@@ -23,10 +24,15 @@ export default function LoginPage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const redirect = params.get("redirect") || sessionStorage.getItem("auth_redirect");
-      if (redirect) {
-        setRedirectUrl(redirect);
-        sessionStorage.setItem("auth_redirect", redirect);
+      const rawRedirect = params.get("redirect") || sessionStorage.getItem("auth_redirect");
+      if (rawRedirect) {
+        const safeRedirect = getSafeRedirectPath(rawRedirect, "");
+        if (safeRedirect) {
+          setRedirectUrl(safeRedirect);
+          sessionStorage.setItem("auth_redirect", safeRedirect);
+        } else {
+          sessionStorage.removeItem("auth_redirect");
+        }
       }
       const err = params.get("error");
       if (err) {
@@ -48,7 +54,10 @@ export default function LoginPage() {
       const { data } = await api.post("/auth/login", { email, password });
       if (data.success) {
         login(data.data.token, data.data.user);
-        const target = redirectUrl || sessionStorage.getItem("auth_redirect") || "/dashboard";
+        const target = getSafeRedirectPath(
+          redirectUrl || sessionStorage.getItem("auth_redirect"),
+          "/dashboard"
+        );
         sessionStorage.removeItem("auth_redirect");
         router.push(target);
       }

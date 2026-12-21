@@ -127,4 +127,8 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    'admin_email' => trim((string) env('ADMIN_EMAIL', '')),
+
+    'frontend_url' => rtrim(trim((string) env('FRONTEND_URL', 'https://openquiz-free.vercel.app')), '/'),
+
 ];
