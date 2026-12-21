@@ -19,6 +19,7 @@ import {
   Folder,
   X,
   Share2,
+  Calendar,
 } from "lucide-react";
 
 import { QuizSettingsModal, QuizConfig } from "@/components/quiz/QuizSettingsModal";
@@ -27,6 +28,7 @@ import { PrintQuizModal } from "@/components/quiz/PrintQuizModal";
 import { EditQuizModal } from "@/components/quiz/EditQuizModal";
 import { useAuthStore } from "@/store/authStore";
 import { cn } from "@/lib/utils";
+import { formatQuizUploadDate } from "@/lib/utils/time";
 import { isQuizMatchingSearch, QuizItem } from "@/lib/quizRecommendations";
 
 interface ManagedQuiz extends QuizItem {
@@ -78,6 +80,7 @@ function normalizeQuiz(raw: Record<string, unknown>): ManagedQuiz {
     status: raw.status === "draft" ? "draft" : "published",
     description: typeof raw.description === "string" ? raw.description : undefined,
     cover_image: typeof raw.cover_image === "string" ? raw.cover_image : undefined,
+    created_at: typeof raw.created_at === "string" ? raw.created_at : undefined,
   };
 }
 
@@ -621,6 +624,7 @@ export default function MyQuizzesPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {processedQuizzes.map((quiz) => {
               const coverImg = getCoverImage(quiz);
+              const uploadDate = formatQuizUploadDate(quiz.created_at);
               const isOwner = Boolean(
                 user?.id && (quiz.user_id === user.id || quiz.author?.id === user.id)
               );
@@ -749,6 +753,16 @@ export default function MyQuizzesPage() {
                           <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           <span>{quiz.duration_minutes || 60}p</span>
                         </span>
+                        {uploadDate && (
+                          <time
+                            dateTime={quiz.created_at || undefined}
+                            title={`Tải lên lúc ${uploadDate.full}`}
+                            className="inline-flex items-center gap-1 whitespace-nowrap"
+                          >
+                            <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>{uploadDate.short}</span>
+                          </time>
+                        )}
                         <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-medium ml-auto whitespace-nowrap">
                           Đạt {quiz.passing_score ? `${quiz.passing_score}%` : "80%"}
                         </span>
@@ -833,6 +847,7 @@ export default function MyQuizzesPage() {
         quizId={selectedQuiz?.id}
         quizTitle={selectedQuiz?.title}
         totalQuestions={selectedQuiz?.total_questions || selectedQuiz?.questions_count}
+        createdAt={selectedQuiz?.created_at}
         onConfirm={handleStartQuiz}
       />
 

@@ -23,6 +23,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatQuizUploadDate } from "@/lib/utils/time";
 import { QuizSettingsModal, QuizConfig } from "@/components/quiz/QuizSettingsModal";
 import {
   rankQuizzesBySchedule,
@@ -1117,6 +1118,7 @@ export default function DashboardPage() {
             ) : (
               visibleQuizzes.map((q) => {
                 const coverImg = getQuizThumbnail(q.title, q.category?.name, q.cover_image);
+                const uploadDate = formatQuizUploadDate(q.created_at);
 
                 return (
                   <button
@@ -1176,7 +1178,7 @@ export default function DashboardPage() {
                       >
                         {q.title}
                       </h3>
-                      <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1 tabular-nums">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground mt-1 tabular-nums">
                         <span className="inline-flex items-center gap-1 whitespace-nowrap">
                           <FileQuestion
                             className="w-3.5 h-3.5 text-primary shrink-0"
@@ -1191,6 +1193,19 @@ export default function DashboardPage() {
                           />
                           <span>{q.duration_minutes || 60}p</span>
                         </span>
+                        {uploadDate && (
+                          <time
+                            dateTime={q.created_at || undefined}
+                            title={`Tải lên lúc ${uploadDate.full}`}
+                            className="inline-flex items-center gap-1 whitespace-nowrap"
+                          >
+                            <Calendar
+                              className="w-3.5 h-3.5 text-muted-foreground shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>{uploadDate.short}</span>
+                          </time>
+                        )}
                       </div>
                     </div>
                   </button>
@@ -1207,6 +1222,7 @@ export default function DashboardPage() {
         quizId={selectedQuiz?.id}
         quizTitle={selectedQuiz?.title}
         totalQuestions={selectedQuiz?.total_questions || selectedQuiz?.questions_count}
+        createdAt={selectedQuiz?.created_at}
         onConfirm={handleConfirmQuiz}
       />
     </div>

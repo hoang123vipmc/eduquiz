@@ -32,6 +32,8 @@ export interface QuizItem {
   total_questions?: number;
   questions_count?: number;
   duration_minutes?: number;
+  created_at?: string | null;
+  updated_at?: string | null;
   [key: string]: unknown;
 }
 

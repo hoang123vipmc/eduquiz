@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { X, CheckCircle2, Clock, Settings, HelpCircle, EyeOff, Monitor, Sparkles, Sliders, Share2, Play } from 'lucide-react';
+import { X, CheckCircle2, Clock, Settings, HelpCircle, EyeOff, Monitor, Sparkles, Sliders, Share2, Play, Calendar } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatQuizUploadDate } from '@/lib/utils/time';
 
 export interface QuizConfig {
   examMode: 'practice' | 'exam';
@@ -19,9 +20,10 @@ interface QuizSettingsModalProps {
   quizId?: number;
   quizTitle?: string;
   totalQuestions?: number;
+  createdAt?: string | null;
 }
 
-export function QuizSettingsModal({ isOpen, onClose, onConfirm, quizId, quizTitle, totalQuestions }: QuizSettingsModalProps) {
+export function QuizSettingsModal({ isOpen, onClose, onConfirm, quizId, quizTitle, totalQuestions, createdAt }: QuizSettingsModalProps) {
   const [examMode, setExamMode] = useState<'practice' | 'exam'>('practice');
   const [shuffleQuestions, setShuffleQuestions] = useState(false);
   const [shuffleOptions, setShuffleOptions] = useState(false);
@@ -59,6 +61,8 @@ export function QuizSettingsModal({ isOpen, onClose, onConfirm, quizId, quizTitl
   }, [examMode]);
 
   if (!isOpen) return null;
+
+  const uploadDate = formatQuizUploadDate(createdAt);
 
   const handleConfirm = () => {
     let finalLimit = 0;
@@ -117,6 +121,12 @@ export function QuizSettingsModal({ isOpen, onClose, onConfirm, quizId, quizTitl
               <p className="text-foreground font-semibold text-xs sm:text-sm truncate" title={quizTitle}>
                 {quizTitle}
               </p>
+              {uploadDate && (
+                <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-muted-foreground">
+                  <Calendar className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <time dateTime={createdAt || undefined}>Tải lên: {uploadDate.full}</time>
+                </p>
+              )}
             </div>
           )}
 
