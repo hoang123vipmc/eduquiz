@@ -5,18 +5,19 @@ import { useParams, useRouter } from "next/navigation";
 import { useQuizStore } from "@/store/quizStore";
 import { useAuthStore } from "@/store/authStore";
 import api from "@/lib/axios";
-import { 
-  Clock, 
-  ChevronLeft, 
-  ChevronRight, 
-  CheckCircle2, 
-  X, 
-  Loader2, 
-  AlertCircle, 
-  Flag, 
+import {
+  Clock,
+  ChevronLeft,
+  ChevronRight,
+  CheckCircle2,
+  Check,
+  X,
+  Loader2,
+  AlertCircle,
+  Flag,
   Bookmark,
-  Monitor, 
-  Sparkles, 
+  Monitor,
+  Sparkles,
   LayoutGrid,
   Maximize2,
   User,
@@ -25,7 +26,9 @@ import {
   ShieldAlert,
   Lightbulb,
   Zap,
-  Share2
+  Share2,
+  SkipForward,
+  Home,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatQuizDuration } from "@/lib/utils/time";
@@ -38,42 +41,74 @@ const AskAIModal = dynamic(
   { ssr: false }
 );
 
+interface AttemptPayload {
+  questions?: Array<{ id: number }>;
+  answers?: Record<number, number>;
+  quiz?: {
+    title?: string;
+    category?: string | null;
+  } | null;
+}
+
+interface QuestionGridButtonProps {
+  idx: number;
+  isCurrent: boolean;
+  isAnswered: boolean;
+  isCorrect: boolean;
+  isWrong: boolean;
+  isFlagged: boolean;
+  onSelect: (idx: number) => void;
+}
+
+function isOptionCorrect(val?: boolean | number | string): boolean {
+  return val === 1 || val === true || String(val) === "1" || String(val) === "true";
+}
+
+function getQuestionImage(q: { question_image?: string | null; image?: string | null }): string | null {
+  return q.question_image || q.image || null;
+}
+
 const QuizTimer = () => {
-  const remainingTime = useQuizStore(s => s.remainingTime);
-  const elapsedTime = useQuizStore(s => s.elapsedTime);
+  const remainingTime = useQuizStore((s) => s.remainingTime);
+  const elapsedTime = useQuizStore((s) => s.elapsedTime);
 
   const timeToDisplay = remainingTime !== null ? remainingTime : elapsedTime;
-  const isPulse = remainingTime !== null && remainingTime > 0 && remainingTime <= 60; // < 1 min pulse
-  const isWarning = remainingTime !== null && remainingTime > 60 && remainingTime < 300; // < 5 mins amber
+  const isPulse = remainingTime !== null && remainingTime > 0 && remainingTime <= 60;
+  const isWarning = remainingTime !== null && remainingTime > 60 && remainingTime < 300;
 
   return (
-    <div className={cn(
-      "flex items-center gap-1.5 font-mono text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg border tabular-nums transition-colors",
-      isPulse 
-        ? "text-rose-700 dark:text-rose-400 bg-rose-500/10 border-rose-500/30 animate-pulse" 
-        : isWarning
-        ? "text-amber-700 dark:text-amber-400 bg-amber-500/10 border-amber-500/30"
-        : "text-foreground bg-secondary border-border"
-    )}>
-      <Clock className="w-3.5 h-3.5" />
-      {formatQuizDuration(timeToDisplay * 1000, 'colon')}
+    <div
+      aria-live="off"
+      aria-label={remainingTime !== null ? "Thời gian còn lại" : "Thời gian đã làm"}
+      className={cn(
+        "flex items-center gap-1.5 font-mono text-xs sm:text-sm font-semibold px-2.5 sm:px-3 h-9 rounded-xl border tabular-nums transition-colors duration-200 whitespace-nowrap shrink-0",
+        isPulse
+          ? "text-rose-700 dark:text-rose-300 bg-rose-500/10 border-rose-500/35 animate-pulse motion-reduce:animate-none"
+          : isWarning
+          ? "text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/35"
+          : "text-foreground bg-secondary border-border"
+      )}
+    >
+      <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span>{formatQuizDuration(timeToDisplay * 1000, "colon")}</span>
     </div>
   );
 };
 
-const QuestionGridButton = React.memo(({ 
-  idx, 
-  isCurrent, 
-  isAnswered, 
-  isCorrect, 
-  isWrong, 
+const QuestionGridButton = React.memo(function QuestionGridButton({
+  idx,
+  isCurrent,
+  isAnswered,
+  isCorrect,
+  isWrong,
   isFlagged,
-  onSelect 
-}: any) => {
-  let gridClass = "bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground border-transparent";
-  
+  onSelect,
+}: QuestionGridButtonProps) {
+  let gridClass =
+    "bg-secondary text-muted-foreground hover:bg-secondary/80 hover:text-foreground border-border/70";
+
   if (isAnswered) {
-    gridClass = "bg-primary/10 text-primary border-primary/25";
+    gridClass = "bg-primary/10 text-primary border-primary/30";
   }
   if (isCorrect) {
     gridClass = "bg-emerald-600 text-white border-emerald-600 font-semibold";
@@ -83,20 +118,25 @@ const QuestionGridButton = React.memo(({
 
   return (
     <button
+      type="button"
       onClick={() => onSelect(idx)}
-      aria-label={`Câu hỏi ${idx + 1}`}
+      aria-label={`Câu hỏi ${idx + 1}${isFlagged ? " (Đã đánh dấu)" : ""}${isCurrent ? " (Đang xem)" : ""}`}
+      aria-current={isCurrent ? "step" : undefined}
       className={cn(
-        "relative min-h-[40px] rounded-lg font-mono font-semibold text-xs tabular-nums flex items-center justify-center transition-colors border focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
-        isCurrent ? "border-primary bg-card text-foreground ring-2 ring-primary/30 shadow-2xs" : gridClass
+        "relative min-h-[40px] rounded-xl font-mono font-semibold text-xs tabular-nums flex items-center justify-center transition-colors duration-200 border focus-visible:ring-2 focus-visible:ring-primary cursor-pointer",
+        isCurrent
+          ? "border-primary bg-card text-foreground ring-2 ring-primary/30"
+          : gridClass
       )}
     >
       {idx + 1}
       {isFlagged && (
-        <span 
-          title="Câu hỏi đã đánh dấu xem lại" 
-          className="absolute -top-1 -right-1 w-4 h-4 bg-amber-500 text-white rounded-full flex items-center justify-center shadow-2xs text-[9px] font-bold"
+        <span
+          title="Câu hỏi đã đánh dấu xem lại"
+          aria-hidden="true"
+          className="absolute -top-1 -right-1 w-4 h-4 bg-amber-500 text-white rounded-full flex items-center justify-center border border-card"
         >
-          ⚑
+          <Flag className="w-2.5 h-2.5 fill-current" />
         </span>
       )}
     </button>
@@ -106,23 +146,23 @@ const QuestionGridButton = React.memo(({
 export default function QuizPlayerPage() {
   const { id } = useParams();
   const router = useRouter();
-  const user = useAuthStore(s => s.user);
-  
-  const startQuiz = useQuizStore(s => s.startQuiz);
-  const selectAnswer = useQuizStore(s => s.selectAnswer);
-  const submitQuiz = useQuizStore(s => s.submitQuiz);
-  const clearQuiz = useQuizStore(s => s.clearQuiz);
-  const retryWrong = useQuizStore(s => s.retryWrong);
-  const clearWrongAnswers = useQuizStore(s => s.clearWrongAnswers);
-  const status = useQuizStore(s => s.status);
-  const questions = useQuizStore(s => s.questions);
-  const answers = useQuizStore(s => s.answers);
-  const isPractice = useQuizStore(s => s.isPractice);
-  const remainingTime = useQuizStore(s => s.remainingTime);
-  const elapsedTime = useQuizStore(s => s.elapsedTime);
-  const tick = useQuizStore(s => s.tick);
+  const user = useAuthStore((s) => s.user);
 
-  const [theme, setTheme] = useState<'modern' | 'itest'>('modern');
+  const startQuiz = useQuizStore((s) => s.startQuiz);
+  const selectAnswer = useQuizStore((s) => s.selectAnswer);
+  const submitQuiz = useQuizStore((s) => s.submitQuiz);
+  const clearQuiz = useQuizStore((s) => s.clearQuiz);
+  const retryWrong = useQuizStore((s) => s.retryWrong);
+  const clearWrongAnswers = useQuizStore((s) => s.clearWrongAnswers);
+  const status = useQuizStore((s) => s.status);
+  const questions = useQuizStore((s) => s.questions);
+  const answers = useQuizStore((s) => s.answers);
+  const isPractice = useQuizStore((s) => s.isPractice);
+  const remainingTime = useQuizStore((s) => s.remainingTime);
+  const elapsedTime = useQuizStore((s) => s.elapsedTime);
+  const tick = useQuizStore((s) => s.tick);
+
+  const [theme, setTheme] = useState<"modern" | "itest">("modern");
   const [showQuestionPalette, setShowQuestionPalette] = useState(false);
   const [showMobileStudentInfo, setShowMobileStudentInfo] = useState(false);
   const [showMobilePaletteModern, setShowMobilePaletteModern] = useState(false);
@@ -142,8 +182,8 @@ export default function QuizPlayerPage() {
   const [zoomedImage, setZoomedImage] = useState<string | null>(null);
 
   const handleShareQuiz = () => {
-    const url = typeof window !== 'undefined' ? window.location.href : '';
-    if (url && typeof navigator !== 'undefined' && navigator.clipboard) {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    if (url && typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(url);
       setCopiedShare(true);
       setTimeout(() => setCopiedShare(false), 2500);
@@ -155,11 +195,11 @@ export default function QuizPlayerPage() {
   useEffect(() => {
     const fetchBookmarkIds = async () => {
       try {
-        const res = await api.get('/bookmarks/ids');
+        const res = await api.get("/bookmarks/ids");
         if (res.data?.success) {
           setBookmarkedIds(res.data.bookmarked_ids || []);
         }
-      } catch (e) {
+      } catch {
         // ignore
       }
     };
@@ -168,12 +208,12 @@ export default function QuizPlayerPage() {
 
   const handleToggleBookmark = async (questionId: number) => {
     try {
-      const res = await api.post('/bookmarks/toggle', { question_id: questionId });
+      const res = await api.post("/bookmarks/toggle", { question_id: questionId });
       if (res.data?.success) {
         if (res.data.is_bookmarked) {
-          setBookmarkedIds(prev => [...prev, questionId]);
+          setBookmarkedIds((prev) => [...prev, questionId]);
         } else {
-          setBookmarkedIds(prev => prev.filter(qId => qId !== questionId));
+          setBookmarkedIds((prev) => prev.filter((qId) => qId !== questionId));
         }
       }
     } catch (err) {
@@ -184,31 +224,30 @@ export default function QuizPlayerPage() {
   const toggleFlagCurrent = () => {
     const q = questions[currentQuestionIndex];
     if (!q) return;
-    setFlaggedQuestions(prev => ({
+    setFlaggedQuestions((prev) => ({
       ...prev,
-      [q.id]: !prev[q.id]
+      [q.id]: !prev[q.id],
     }));
   };
 
   const jumpToNextSaved = () => {
     const savedIndices = questions
-      .map((q, idx) => flaggedQuestions[q.id] ? idx : -1)
-      .filter(idx => idx !== -1);
-    
+      .map((q, idx) => (flaggedQuestions[q.id] ? idx : -1))
+      .filter((idx) => idx !== -1);
+
     if (savedIndices.length === 0) return;
 
-    const nextIdx = savedIndices.find(idx => idx > currentQuestionIndex);
+    const nextIdx = savedIndices.find((idx) => idx > currentQuestionIndex);
     if (nextIdx !== undefined) {
       setCurrentQuestionIndex(nextIdx);
     } else {
-      // Quay vòng lại câu đã lưu đầu tiên
       setCurrentQuestionIndex(savedIndices[0]);
     }
   };
 
   // Timer tick interval + sync wall-clock time on tab resume
   useEffect(() => {
-    if (status !== 'doing') return;
+    if (status !== "doing") return;
 
     tick();
     const timer = setInterval(() => {
@@ -235,23 +274,22 @@ export default function QuizPlayerPage() {
     setFlaggedQuestions({});
 
     const params = new URLSearchParams(window.location.search);
-    const retryAttemptId = params.get('retry_attempt');
-    const themeParam = params.get('theme') as 'modern' | 'itest';
-    if (themeParam === 'itest' || themeParam === 'modern') {
+    const retryAttemptId = params.get("retry_attempt");
+    const themeParam = params.get("theme") as "modern" | "itest";
+    if (themeParam === "itest" || themeParam === "modern") {
       setTheme(themeParam);
     }
 
-    // Đọc và phân tích cấu hình thời gian tự chuyển câu (xử lý an toàn '2s', '1.5s', 'off', v.v.)
-    const rawDelay = params.get('delay');
+    const rawDelay = params.get("delay");
     let parsedDelay = 0;
-    if (rawDelay && rawDelay !== 'off') {
+    if (rawDelay && rawDelay !== "off") {
       const match = String(rawDelay).match(/(\d+(?:\.\d+)?)/);
       if (match) {
         parsedDelay = parseFloat(match[1]) || 0;
       }
     } else if (!rawDelay) {
       try {
-        const savedDelay = localStorage.getItem('openquiz_auto_next_delay');
+        const savedDelay = localStorage.getItem("openquiz_auto_next_delay");
         if (savedDelay) {
           parsedDelay = parseFloat(savedDelay) || 0;
         }
@@ -260,37 +298,37 @@ export default function QuizPlayerPage() {
     setAutoNextDelay(parsedDelay);
 
     try {
-      let attemptPayload: any = null;
+      let attemptPayload: AttemptPayload | null = null;
       if (retryAttemptId) {
-        const retryData = await retryWrong(Number(retryAttemptId));
+        const retryData = (await retryWrong(Number(retryAttemptId))) as AttemptPayload | null;
         attemptPayload = retryData;
         if (retryData && retryData.questions) {
           const answersMap = retryData.answers || {};
-          const firstWrongIdx = retryData.questions.findIndex((q: any) => !answersMap[q.id]);
+          const firstWrongIdx = retryData.questions.findIndex((q) => !answersMap[q.id]);
           if (firstWrongIdx !== -1) {
             setCurrentQuestionIndex(firstWrongIdx);
           }
         }
       } else {
-        const modeParam = params.get('mode');
-        const limitParam = Number(params.get('limit')) || 0;
+        const modeParam = params.get("mode");
+        const limitParam = Number(params.get("limit")) || 0;
         const config = {
-          mode: modeParam || 'practice',
-          shuffleQuestions: params.get('shuffleQ') === '1',
-          shuffleOptions: params.get('shuffleO') === '1',
+          mode: modeParam || "practice",
+          shuffleQuestions: params.get("shuffleQ") === "1",
+          shuffleOptions: params.get("shuffleO") === "1",
           autoNextDelay: parsedDelay,
-          unlimitedTime: params.get('unlimited') === '1' || modeParam === 'practice' || !modeParam,
-          questionLimit: limitParam
+          unlimitedTime: params.get("unlimited") === "1" || modeParam === "practice" || !modeParam,
+          questionLimit: limitParam,
         };
-        attemptPayload = await startQuiz(
-          Number(id), 
-          config.mode, 
-          config.unlimitedTime, 
-          config.shuffleQuestions, 
-          config.shuffleOptions, 
+        attemptPayload = (await startQuiz(
+          Number(id),
+          config.mode,
+          config.unlimitedTime,
+          config.shuffleQuestions,
+          config.shuffleOptions,
           true,
           config.questionLimit
-        );
+        )) as AttemptPayload | null;
       }
 
       if (attemptPayload?.quiz?.title) {
@@ -300,18 +338,26 @@ export default function QuizPlayerPage() {
         });
       } else {
         // Fallback không chặn quá trình mở câu hỏi nếu backend chưa trả metadata kèm theo
-        api.get(`/quizzes/${id}`).then(({ data }) => {
-          if (data.success && data.data) {
-            setQuizInfo({
-              title: data.data.title,
-              category: data.data.category?.name
-            });
-          }
-        }).catch(() => {});
+        api
+          .get(`/quizzes/${id}`)
+          .then(({ data }) => {
+            if (data.success && data.data) {
+              setQuizInfo({
+                title: data.data.title,
+                category: data.data.category?.name,
+              });
+            }
+          })
+          .catch(() => {});
       }
-    } catch (error: any) {
-      if (error.response?.status !== 401) {
-        setLoadError('Không thể tải đề thi. Vui lòng kiểm tra lại kết nối mạng hoặc thử lại.');
+    } catch (error: unknown) {
+      const statusCode =
+        typeof error === "object" &&
+        error !== null &&
+        "response" in error &&
+        (error as { response?: { status?: number } }).response?.status;
+      if (statusCode !== 401) {
+        setLoadError("Không thể tải đề thi. Vui lòng kiểm tra lại kết nối mạng hoặc thử lại.");
       }
     } finally {
       setLoading(false);
@@ -320,6 +366,7 @@ export default function QuizPlayerPage() {
 
   useEffect(() => {
     initQuiz();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const [soundOn, setSoundOn] = useState(soundManager.isEnabled());
@@ -332,11 +379,11 @@ export default function QuizPlayerPage() {
   };
 
   useEffect(() => {
-    if (status !== 'doing' || isPractice) return;
+    if (status !== "doing" || isPractice) return;
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        setTabSwitchCount(prev => {
+        setTabSwitchCount((prev) => {
           const next = prev + 1;
           setShowWarningModal(true);
           return next;
@@ -353,11 +400,9 @@ export default function QuizPlayerPage() {
     if (!currentQ) return;
     selectAnswer(currentQ.id, optionId);
 
-    // Phát âm thanh phản hồi xúc giác
     if (isPractice) {
-      const opt = currentQ.options?.find(o => o.id === optionId);
-      const isCorrect = opt && (opt.is_correct === 1 || opt.is_correct === true || String(opt.is_correct) === '1' || String(opt.is_correct) === 'true');
-      if (isCorrect) {
+      const opt = currentQ.options?.find((o) => o.id === optionId);
+      if (opt && isOptionCorrect(opt.is_correct)) {
         soundManager.playCorrect();
       } else {
         soundManager.playWrong();
@@ -365,17 +410,15 @@ export default function QuizPlayerPage() {
     } else {
       soundManager.playClick();
     }
-    
-    // Dọn dẹp timer cũ trước khi lên lịch chuyển câu mới
+
     if (autoNextTimerRef.current) {
       clearTimeout(autoNextTimerRef.current);
       autoNextTimerRef.current = null;
     }
 
-    // Tự động chuyển câu nếu được cấu hình và chưa phải câu cuối
     if (autoNextDelay > 0 && currentQuestionIndex < questions.length - 1) {
       autoNextTimerRef.current = setTimeout(() => {
-        setCurrentQuestionIndex(prev => {
+        setCurrentQuestionIndex((prev) => {
           if (prev < questions.length - 1) return prev + 1;
           return prev;
         });
@@ -384,7 +427,6 @@ export default function QuizPlayerPage() {
     }
   };
 
-  // Hủy timer chuyển câu khi unmount hoặc khi người dùng tự chuyển câu bằng tay
   useEffect(() => {
     return () => {
       if (autoNextTimerRef.current) {
@@ -400,59 +442,107 @@ export default function QuizPlayerPage() {
     }
   }, [currentQuestionIndex]);
 
-  // Keyboard navigation & Quick Answer shortcuts: A, B, C, D & Arrows
+  // Keyboard navigation & Quick Answer shortcuts: A, B, C, D, E, 1-5, Arrows, F, Esc
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement).tagName)) return;
+      if (e.key === "Escape") {
+        if (zoomedImage) {
+          setZoomedImage(null);
+          return;
+        }
+        if (showWarningModal) {
+          setShowWarningModal(false);
+          return;
+        }
+        if (showQuestionPalette) {
+          setShowQuestionPalette(false);
+          return;
+        }
+        if (showMobileStudentInfo) {
+          setShowMobileStudentInfo(false);
+          return;
+        }
+        if (showMobilePaletteModern) {
+          setShowMobilePaletteModern(false);
+          return;
+        }
+        return;
+      }
+
+      if (
+        showAskAI ||
+        zoomedImage ||
+        showWarningModal ||
+        showQuestionPalette ||
+        showMobileStudentInfo ||
+        showMobilePaletteModern
+      ) {
+        return;
+      }
+
+      if (["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement).tagName)) return;
 
       const q = questions[currentQuestionIndex];
 
-      if (e.key === 'ArrowLeft' || e.key === 'h' || e.key === 'H') {
-        setCurrentQuestionIndex(prev => Math.max(0, prev - 1));
-      } else if (e.key === 'ArrowRight' || e.key === 'l' || e.key === 'L') {
-        setCurrentQuestionIndex(prev => Math.min(questions.length - 1, prev + 1));
-      } else if (['a', 'A', '1'].includes(e.key) && q && q.options[0]) {
+      if (e.key === "ArrowLeft" || e.key === "h" || e.key === "H") {
+        setCurrentQuestionIndex((prev) => Math.max(0, prev - 1));
+      } else if (e.key === "ArrowRight" || e.key === "l" || e.key === "L") {
+        setCurrentQuestionIndex((prev) => Math.min(questions.length - 1, prev + 1));
+      } else if (["a", "A", "1"].includes(e.key) && q && q.options[0]) {
         handleSelectOption(q.options[0].id);
-      } else if (['b', 'B', '2'].includes(e.key) && q && q.options[1]) {
+      } else if (["b", "B", "2"].includes(e.key) && q && q.options[1]) {
         handleSelectOption(q.options[1].id);
-      } else if (['c', 'C', '3'].includes(e.key) && q && q.options[2]) {
+      } else if (["c", "C", "3"].includes(e.key) && q && q.options[2]) {
         handleSelectOption(q.options[2].id);
-      } else if (['d', 'D', '4'].includes(e.key) && q && q.options[3]) {
+      } else if (["d", "D", "4"].includes(e.key) && q && q.options[3]) {
         handleSelectOption(q.options[3].id);
-      } else if (['e', 'E', '5'].includes(e.key) && q && q.options[4]) {
+      } else if (["e", "E", "5"].includes(e.key) && q && q.options[4]) {
         handleSelectOption(q.options[4].id);
-      } else if (['f', 'F'].includes(e.key) && q) {
+      } else if (["f", "F"].includes(e.key) && q) {
         toggleFlagCurrent();
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [questions, currentQuestionIndex, autoNextDelay]);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    questions,
+    currentQuestionIndex,
+    autoNextDelay,
+    showAskAI,
+    zoomedImage,
+    showWarningModal,
+    showQuestionPalette,
+    showMobileStudentInfo,
+    showMobilePaletteModern,
+  ]);
 
   const handleExit = () => {
     const answeredCount = Object.keys(answers).length;
     if (answeredCount > 0) {
-      if (!window.confirm("Bạn có bài đang làm dở. Bạn có chắc chắn muốn quay về trang chủ không?")) {
+      if (
+        !window.confirm("Bạn có bài đang làm dở. Bạn có chắc chắn muốn quay về trang chủ không?")
+      ) {
         return;
       }
     }
     clearQuiz();
-    router.push('/dashboard');
+    router.push("/dashboard");
   };
 
-  const handleSubmit = async (isAutoTimeout: boolean | any = false) => {
+  const handleSubmit = async (isAutoTimeout: boolean | React.MouseEvent = false) => {
     if (submitting) return;
 
     if (isAutoTimeout !== true) {
       const unansweredCount = questions.length - Object.keys(answers).length;
       const confirmMsg = isPractice
-        ? (unansweredCount > 0 
-            ? `Bạn còn ${unansweredCount} câu chưa hoàn thành. Bạn có chắc chắn muốn kết thúc và nộp bài ôn tập không?`
-            : "Bạn có chắc chắn muốn hoàn thành bài ôn tập?")
-        : (unansweredCount > 0 
-            ? `Bạn còn ${unansweredCount} câu chưa trả lời. Bạn có chắc chắn muốn nộp bài thi ngay không?`
-            : "Bạn có chắc chắn muốn nộp bài thi?");
+        ? unansweredCount > 0
+          ? `Bạn còn ${unansweredCount} câu chưa hoàn thành. Bạn có chắc chắn muốn kết thúc và nộp bài ôn tập không?`
+          : "Bạn có chắc chắn muốn hoàn thành bài ôn tập?"
+        : unansweredCount > 0
+        ? `Bạn còn ${unansweredCount} câu chưa trả lời. Bạn có chắc chắn muốn nộp bài thi ngay không?`
+        : "Bạn có chắc chắn muốn nộp bài thi?";
 
       if (!window.confirm(confirmMsg)) return;
     }
@@ -465,7 +555,7 @@ export default function QuizPlayerPage() {
         setFlaggedQuestions({});
         router.push(`/result/${result.id}`);
       }
-    } catch (error: any) {
+    } catch {
       alert("Có lỗi xảy ra khi nộp bài thi. Vui lòng kiểm tra lại kết nối và thử lại.");
     } finally {
       setSubmitting(false);
@@ -474,21 +564,23 @@ export default function QuizPlayerPage() {
 
   // Tự động nộp bài khi hết giờ ở chế độ có tính giờ
   useEffect(() => {
-    if (status === 'doing' && remainingTime !== null && remainingTime <= 0 && !submitting && !loading) {
+    if (status === "doing" && remainingTime !== null && remainingTime <= 0 && !submitting && !loading) {
       handleSubmit(true);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, remainingTime, submitting, loading]);
 
   const currentQuestion = questions[currentQuestionIndex];
-  const progressPercentage = questions.length > 0 ? (Object.keys(answers).length / questions.length) * 100 : 0;
+  const answeredCount = Object.keys(answers).length;
+  const progressPercentage = questions.length > 0 ? (answeredCount / questions.length) * 100 : 0;
 
   // iTest formatted student info
-  const studentCode = user?.id ? `282322${String(user.id).padStart(4, '0')}` : "2823225048";
+  const studentCode = user?.id ? `282322${String(user.id).padStart(4, "0")}` : "2823225048";
   const studentName = user?.name || "Nguyễn Văn Nhật";
   const examDateStr = useMemo(() => {
     const now = new Date();
-    const d = String(now.getDate()).padStart(2, '0');
-    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, "0");
+    const m = String(now.getMonth() + 1).padStart(2, "0");
     const y = now.getFullYear();
     return `L1 - ${d}/${m}/${y}`;
   }, []);
@@ -499,8 +591,12 @@ export default function QuizPlayerPage() {
 
   if (loading) {
     return (
-      <div className="fixed inset-0 flex flex-col items-center justify-center bg-background z-50">
-        <div className="w-10 h-10 border-[3px] border-border border-t-primary rounded-full animate-spin mb-3"></div>
+      <div
+        className="fixed inset-0 flex flex-col items-center justify-center bg-background z-50 px-4"
+        aria-busy="true"
+        role="status"
+      >
+        <div className="w-10 h-10 border-[3px] border-border border-t-primary rounded-full animate-spin mb-3" />
         <p className="text-sm text-muted-foreground font-medium">Đang tải đề thi...</p>
       </div>
     );
@@ -509,24 +605,29 @@ export default function QuizPlayerPage() {
   if (loadError) {
     return (
       <div className="fixed inset-0 flex flex-col items-center justify-center p-6 bg-background z-50 text-center">
-        <div className="w-16 h-16 rounded-full bg-rose-500/10 flex items-center justify-center text-rose-500 mb-4">
-          <AlertCircle className="w-8 h-8" />
-        </div>
-        <h2 className="text-xl font-bold text-foreground mb-2">Không thể tải đề thi</h2>
-        <p className="text-muted-foreground max-w-sm mb-6">{loadError}</p>
-        <div className="flex gap-3">
-          <button 
-            onClick={() => router.push('/dashboard')}
-            className="px-5 py-2.5 rounded-xl border border-border bg-card text-foreground font-semibold hover:bg-muted"
-          >
-            Về trang chủ
-          </button>
-          <button 
-            onClick={initQuiz}
-            className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary/90 shadow-sm"
-          >
-            Thử lại
-          </button>
+        <div className="w-full max-w-md rounded-2xl bg-card border border-border p-8 space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-700 dark:text-rose-300 mx-auto">
+            <AlertCircle className="w-7 h-7" aria-hidden="true" />
+          </div>
+          <h1 className="text-xl font-bold text-foreground">Không thể tải đề thi</h1>
+          <p className="text-sm text-muted-foreground leading-relaxed">{loadError}</p>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => router.push("/dashboard")}
+              className="inline-flex items-center gap-1.5 h-10 px-5 rounded-xl border border-border bg-card text-foreground text-sm font-semibold hover:bg-secondary transition-colors duration-200 cursor-pointer"
+            >
+              <Home className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
+              <span>Về trang chủ</span>
+            </button>
+            <button
+              type="button"
+              onClick={initQuiz}
+              className="inline-flex items-center gap-1.5 h-10 px-5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors duration-200 cursor-pointer"
+            >
+              <span>Thử lại</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -535,41 +636,59 @@ export default function QuizPlayerPage() {
   if (questions.length === 0 || !currentQuestion) {
     return (
       <div className="fixed inset-0 flex flex-col items-center justify-center p-6 bg-background z-50 text-center">
-        <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center text-muted-foreground mb-4">
-          <AlertCircle className="w-8 h-8" />
+        <div className="w-full max-w-md rounded-2xl bg-card border border-border p-8 space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-secondary border border-border flex items-center justify-center text-muted-foreground mx-auto">
+            <AlertCircle className="w-7 h-7" aria-hidden="true" />
+          </div>
+          <h1 className="text-xl font-bold text-foreground">Đề thi chưa có câu hỏi</h1>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            Đề thi này hiện chưa có nội dung câu hỏi nào để luyện tập.
+          </p>
+          <button
+            type="button"
+            onClick={() => router.push("/dashboard")}
+            className="inline-flex items-center gap-1.5 h-10 px-5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors duration-200 cursor-pointer"
+          >
+            <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Quay lại trang chủ</span>
+          </button>
         </div>
-        <h2 className="text-xl font-bold text-foreground mb-2">Đề thi chưa có câu hỏi</h2>
-        <p className="text-muted-foreground max-w-sm mb-6">Đề thi này hiện chưa có nội dung câu hỏi nào để luyện tập.</p>
-        <button 
-          onClick={() => router.push('/dashboard')}
-          className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary/90"
-        >
-          Quay lại trang chủ
-        </button>
       </div>
     );
   }
 
+  const currentQuestionImage = getQuestionImage(
+    currentQuestion as { question_image?: string | null; image?: string | null }
+  );
+
   // =========================================================================
   // GIAO DIỆN 1: MÔ PHỎNG PHÒNG THI CHUẨN TRƯỜNG iTest (v12.2025)
-  // Chuẩn 1:1 theo ảnh chụp phòng máy thật của trường
+  // Giữ nguyên thẩm mỹ phòng máy thật của trường, nâng cấp a11y & icons
   // =========================================================================
-  if (theme === 'itest') {
-    const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+  if (theme === "itest") {
+    const letters = ["A", "B", "C", "D", "E", "F"];
     const currentAnsId = answers[currentQuestion.id];
     const isSavedCurrent = !!flaggedQuestions[currentQuestion.id];
     const savedCount = Object.values(flaggedQuestions).filter(Boolean).length;
 
     const renderStudentCard = (isModal = false) => (
-      <div className={cn("flex flex-col text-[#000000] select-text", isModal ? "p-3 space-y-2.5" : "h-full")}>
+      <div
+        className={cn(
+          "flex flex-col text-[#000000] select-text",
+          isModal ? "p-3 space-y-2.5" : "h-full"
+        )}
+      >
         {/* Ảnh thẻ 3x4 sinh viên chuẩn phông xanh */}
         <div className="flex justify-center mb-2">
-          <div className="w-[110px] sm:w-[125px] h-[145px] sm:h-[165px] bg-[#2563eb] border-2 border-white shadow-sm overflow-hidden flex items-center justify-center">
-            <img 
-              src={user?.avatar || "/images/itest_student.jpg"} 
-              alt="Ảnh thí sinh" 
-              className="w-full h-full object-cover object-top" 
-              onError={(e: any) => {
+          <div className="w-[110px] sm:w-[125px] h-[145px] sm:h-[165px] bg-[#2563eb] border-2 border-white shadow-sm overflow-hidden flex items-center justify-center shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={user?.avatar || "/images/itest_student.jpg"}
+              alt="Ảnh thí sinh"
+              width={125}
+              height={165}
+              className="w-full h-full object-cover object-top"
+              onError={(e) => {
                 e.currentTarget.src = "/images/itest_student.jpg";
               }}
             />
@@ -579,62 +698,67 @@ export default function QuizPlayerPage() {
         {/* Thông tin thí sinh chuẩn mẫu iTest */}
         <div className="space-y-1 font-sans text-[13px] sm:text-[14px] leading-tight text-[#000000] pb-2">
           <div className="font-sans font-normal truncate">
-            Mã: <strong className="font-bold">{studentCode}</strong>
+            Mã: <strong className="font-bold font-mono tabular-nums">{studentCode}</strong>
           </div>
-          <div className="font-bold truncate text-[14px]">
-            {studentName}
-          </div>
-          <div className="text-[#222]">
-            13/12/2005
-          </div>
-          <div className="text-[#222]">
-            04
-          </div>
-          <div className="text-[#333] pt-0.5 text-[12px]">
-            {examDateStr}
-          </div>
+          <div className="font-bold truncate text-[14px]">{studentName}</div>
+          <div className="text-[#222] font-mono tabular-nums">13/12/2005</div>
+          <div className="text-[#222] font-mono tabular-nums">04</div>
+          <div className="text-[#333] pt-0.5 text-[12px] font-mono tabular-nums">{examDateStr}</div>
         </div>
 
-        {/* Vạch kẻ ngăn cách */}
-        <div className="border-t border-dashed border-[#8c8474] my-1"></div>
+        <div className="border-t border-dashed border-[#8c8474] my-1" />
 
-        {/* Trạng thái thi: Câu: 58/ 60 & Làm bài còn: 23' */}
+        {/* Trạng thái thi */}
         <div className="space-y-1 font-sans text-[13px] sm:text-[14px] text-[#000000]">
-          <div className="font-bold text-[#000000]">
-            Câu: {currentQuestionIndex + 1}/ {questions.length}
+          <div className="font-bold text-[#000000] tabular-nums">
+            Câu:{" "}
+            <span className="font-mono">
+              {currentQuestionIndex + 1}/{questions.length}
+            </span>
           </div>
-          <div className="font-bold text-[#b91c1c] sm:text-[#000000]">
-            Làm bài còn: {timerMinutes}' {timerSeconds < 10 ? `0${timerSeconds}` : timerSeconds}"
+          <div className="font-bold text-[#b91c1c] sm:text-[#000000] tabular-nums">
+            Làm bài còn:{" "}
+            <span className="font-mono">
+              {timerMinutes}&apos; {timerSeconds < 10 ? `0${timerSeconds}` : timerSeconds}&quot;
+            </span>
           </div>
-          <div className="text-[12px] text-[#444444] pt-0.5 font-mono">
-            iTest v12.2025
-          </div>
+          <div className="text-[12px] text-[#444444] pt-0.5 font-mono">iTest v12.2025</div>
         </div>
 
-        {/* Khu vực: Lưu câu hỏi để tí nữa làm sau */}
-        <div className="bg-[#ede7da] border border-[#b8b09e] p-2.5 rounded-xs space-y-2 my-2 shadow-2xs">
-          <div className="flex items-center justify-between text-[11px] font-bold text-[#554d3e] uppercase">
-            <span className="flex items-center gap-1">
-              <Bookmark className="w-3.5 h-3.5 text-[#b45309]" />
-              Lưu câu hỏi làm sau
+        {/* Khu vực: Lưu câu hỏi làm sau */}
+        <div className="bg-[#ede7da] border border-[#b8b09e] p-2.5 rounded-xs space-y-2 my-2">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[#4a4335] uppercase">
+            <span className="inline-flex items-center gap-1 min-w-0 truncate">
+              <Bookmark className="w-3.5 h-3.5 text-[#b45309] shrink-0" aria-hidden="true" />
+              <span className="truncate">Lưu câu hỏi làm sau</span>
             </span>
-            <span className="bg-[#dfd8ca] px-1.5 py-0.5 rounded text-[11px] font-bold text-[#333]">
+            <span className="bg-[#dfd8ca] px-1.5 py-0.5 rounded text-[11px] font-mono font-bold tabular-nums text-[#222] whitespace-nowrap shrink-0">
               {savedCount} câu
             </span>
           </div>
 
           <button
             type="button"
+            aria-pressed={isSavedCurrent}
             onClick={toggleFlagCurrent}
             className={cn(
-              "w-full py-2 px-2 rounded-xs border text-xs font-bold font-sans flex items-center justify-center gap-1.5 transition-all shadow-xs active:translate-y-px",
+              "w-full py-2 px-2 rounded-xs border text-xs font-bold font-sans flex items-center justify-center gap-1.5 transition-colors duration-200 cursor-pointer",
               isSavedCurrent
-                ? "bg-[#fef3c7] text-[#92400e] border-[#d97706] shadow-xs"
+                ? "bg-[#fef3c7] text-[#92400e] border-[#d97706]"
                 : "bg-[#ffffff] hover:bg-[#faf7f0] text-[#222222] border-[#9e9788]"
             )}
           >
-            <Bookmark className={cn("w-4 h-4", isSavedCurrent && "fill-[#d97706] text-[#d97706]")} />
-            <span>{isSavedCurrent ? "✓ Đã lưu câu này (Làm sau)" : "📌 Lưu câu này để làm sau"}</span>
+            {isSavedCurrent ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-[#92400e] shrink-0" aria-hidden="true" />
+                <span>Đã lưu câu này (Làm sau)</span>
+              </>
+            ) : (
+              <>
+                <Bookmark className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Lưu câu này để làm sau</span>
+              </>
+            )}
           </button>
 
           {savedCount > 0 && (
@@ -644,9 +768,10 @@ export default function QuizPlayerPage() {
                 jumpToNextSaved();
                 if (isModal) setShowMobileStudentInfo(false);
               }}
-              className="w-full py-1.5 px-2 bg-[#dfd7c7] hover:bg-[#d5ccba] text-[#2e281f] text-[11px] font-bold rounded-xs border border-[#aba18e] flex items-center justify-center gap-1 transition-colors active:translate-y-px"
+              className="w-full py-1.5 px-2 bg-[#dfd7c7] hover:bg-[#d5ccba] text-[#2e281f] text-[11px] font-bold rounded-xs border border-[#aba18e] flex items-center justify-center gap-1 transition-colors duration-200 cursor-pointer"
             >
-              <span>⏭ Xem câu đã lưu tiếp theo ({savedCount})</span>
+              <SkipForward className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">Xem câu đã lưu tiếp theo ({savedCount})</span>
             </button>
           )}
         </div>
@@ -660,7 +785,7 @@ export default function QuizPlayerPage() {
               handleSubmit();
             }}
             disabled={submitting}
-            className="w-full py-2.5 px-2 bg-[#b91c1c] hover:bg-[#991b1b] text-white text-[13px] font-bold font-sans rounded-xs shadow-xs tracking-wide transition-all disabled:opacity-50 active:translate-y-px"
+            className="w-full py-2.5 px-2 bg-[#b91c1c] hover:bg-[#991b1b] text-white text-[13px] font-bold font-sans rounded-xs tracking-wide transition-colors duration-200 disabled:opacity-50 cursor-pointer"
           >
             {submitting ? "Đang nộp bài..." : "Nộp bài thi"}
           </button>
@@ -670,256 +795,268 @@ export default function QuizPlayerPage() {
 
     return (
       <div className="fixed inset-0 flex flex-col bg-[#cfc6b4] text-[#000000] z-50 overflow-hidden font-sans select-none">
-        
         {/* 1. Thanh tiêu đề cửa sổ Windows classic */}
-        <div className="h-6 bg-gradient-to-r from-[#0a246a] via-[#104f96] to-[#a6caf0] text-white flex items-center justify-between px-2 text-[11px] font-sans shrink-0 border-b border-[#001040]">
+        <div className="h-7 bg-gradient-to-r from-[#0a246a] via-[#104f96] to-[#2e6fb8] text-white flex items-center justify-between px-2 text-[11px] font-sans shrink-0 border-b border-[#001040]">
           <div className="flex items-center gap-1.5 font-bold tracking-tight truncate max-w-[200px] sm:max-w-none">
-            <span className="w-3 h-3 bg-blue-300 rounded-xs inline-block shrink-0"></span>
+            <Monitor className="w-3.5 h-3.5 text-blue-100 shrink-0" aria-hidden="true" />
             <span className="truncate">TRẮC NGHIỆM :: iTest v12.2025</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Nút điều chỉnh Tự chuyển câu nhanh trong iTest */}
             <button
+              type="button"
+              aria-pressed={autoNextDelay > 0}
               onClick={() => {
-                const nextDelay = autoNextDelay === 0 ? 1 : autoNextDelay === 1 ? 2 : autoNextDelay === 2 ? 3 : 0;
+                const nextDelay =
+                  autoNextDelay === 0 ? 1 : autoNextDelay === 1 ? 2 : autoNextDelay === 2 ? 3 : 0;
                 setAutoNextDelay(nextDelay);
                 try {
-                  localStorage.setItem('openquiz_auto_next_delay', String(nextDelay));
+                  localStorage.setItem("openquiz_auto_next_delay", String(nextDelay));
                 } catch {}
               }}
               title="Bấm để đổi tốc độ tự động chuyển sang câu tiếp theo"
               className={cn(
-                "px-2 py-0.2 text-[10px] font-sans border rounded-xs shadow-xs transition-colors",
+                "px-2 py-0.5 text-[10px] font-sans border rounded-xs transition-colors duration-200 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap",
                 autoNextDelay > 0
                   ? "bg-[#d4edda] text-[#155724] border-[#c3e6cb] font-bold"
                   : "bg-[#ece9d8] hover:bg-white text-black border-[#707070]"
               )}
             >
-              ⚡ Tự chuyển: {autoNextDelay > 0 ? `${autoNextDelay}s` : "Tắt"}
+              <Zap className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">
+                Tự chuyển: {autoNextDelay > 0 ? `${autoNextDelay}s` : "Tắt"}
+              </span>
             </button>
 
             <button
-              onClick={() => setTheme('modern')}
+              type="button"
+              onClick={() => setTheme("modern")}
               title="Đổi sang giao diện OpenQuiz hiện đại"
-              className="px-2 py-0.2 bg-[#ece9d8] hover:bg-white text-black text-[10px] font-sans border border-[#707070] rounded-xs shadow-xs"
+              className="px-2 py-0.5 bg-[#ece9d8] hover:bg-white text-black text-[10px] font-sans border border-[#707070] rounded-xs transition-colors duration-200 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
             >
-              <span className="hidden sm:inline">🌟 Đổi giao diện Hiện đại</span>
-              <span className="sm:hidden inline">🌟 Hiện đại</span>
+              <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Đổi giao diện Hiện đại</span>
+              <span className="sm:hidden inline">Hiện đại</span>
             </button>
             <button
+              type="button"
               onClick={handleExit}
               title="Thoát phòng thi"
-              className="px-1.5 py-0.2 bg-[#c0392b] hover:bg-[#e74c3c] text-white text-[10px] font-bold rounded-xs"
+              aria-label="Thoát phòng thi"
+              className="p-0.5 bg-[#c0392b] hover:bg-[#e74c3c] text-white rounded-xs transition-colors duration-200 cursor-pointer"
             >
-              ✕
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* 2. Thanh Header iTest đặc trưng: Nền Dark Navy + Chữ Vàng Rực Rỡ */}
-        <div className="h-10 sm:h-11 bg-[#0a192f] border-b-2 border-[#ffea00] flex items-center justify-between px-2.5 sm:px-5 shrink-0 shadow-md">
-          {/* MÁY : 12 / PHÒNG THI */}
-          <div className="flex items-center gap-2">
-            <span className="text-[#ffea00] font-black text-base sm:text-2xl font-mono tracking-wider drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
+        {/* 2. Thanh Header iTest đặc trưng */}
+        <header className="h-10 sm:h-11 bg-[#0a192f] border-b-2 border-[#ffea00] flex items-center justify-between px-2.5 sm:px-5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[#ffea00] font-black text-base sm:text-2xl font-mono tabular-nums tracking-wider">
               MÁY : 12
             </span>
           </div>
 
-          {/* MÔN HỌC */}
-          <div className="text-center truncate px-2 max-w-[160px] sm:max-w-md">
-            <span className="text-[#ffea00] font-bold text-xs sm:text-lg uppercase tracking-wider font-sans drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] truncate block">
+          <div className="text-center truncate px-2 min-w-0 flex-1 max-w-md mx-auto">
+            <h1 className="text-[#ffea00] font-bold text-xs sm:text-lg uppercase tracking-wider font-sans truncate">
               MÔN {quizInfo?.title ? quizInfo.title.toUpperCase() : "CÔNG NGHỆ JAVA"}
-            </span>
+            </h1>
           </div>
 
-          {/* Góc phải: Thí sinh button on mobile */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setShowMobileStudentInfo(true)}
-              className="md:hidden px-2 py-0.5 bg-[#dfd7c8] hover:bg-white text-black text-[11px] font-bold rounded-xs border border-[#8c8474] flex items-center gap-1 shadow-xs"
+              className="md:hidden px-2 py-0.5 bg-[#dfd7c8] hover:bg-white text-black text-[11px] font-bold rounded-xs border border-[#8c8474] flex items-center gap-1 cursor-pointer transition-colors duration-200"
             >
-              <User className="w-3 h-3" />
+              <User className="w-3 h-3 shrink-0" aria-hidden="true" />
               <span>Thí sinh</span>
               {savedCount > 0 && (
-                <span className="bg-[#b45309] text-white text-[9px] px-1 rounded-full font-bold">
+                <span className="bg-[#b45309] text-white text-[9px] px-1 rounded-full font-mono font-bold tabular-nums">
                   {savedCount}
                 </span>
               )}
             </button>
-            <span className="text-[#a0aec0] font-mono text-xs hidden sm:inline">iTest Online</span>
+            <span className="text-[#cbd5e1] font-mono text-xs hidden sm:inline">iTest Online</span>
           </div>
-        </div>
+        </header>
 
         {/* Mobile quick status strip */}
-        <div className="md:hidden bg-[#ede7da] border-b border-[#a89f8d] px-2.5 py-1.5 flex items-center justify-between text-xs font-sans text-black shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="font-bold">Câu {currentQuestionIndex + 1}/{questions.length}</span>
-            <span className="text-[#8c8474]">|</span>
-            <span className="font-bold text-[#b91c1c]">⏳ {timerMinutes}' {timerSeconds < 10 ? `0${timerSeconds}` : timerSeconds}"</span>
+        <div className="md:hidden bg-[#ede7da] border-b border-[#a89f8d] px-2.5 py-1.5 flex items-center justify-between text-xs font-sans text-black shrink-0 gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-bold font-mono tabular-nums whitespace-nowrap">
+              Câu {currentQuestionIndex + 1}/{questions.length}
+            </span>
+            <span className="text-[#8c8474]" aria-hidden="true">
+              |
+            </span>
+            <span className="inline-flex items-center gap-1 font-bold text-[#b91c1c] font-mono tabular-nums whitespace-nowrap">
+              <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>
+                {timerMinutes}&apos; {timerSeconds < 10 ? `0${timerSeconds}` : timerSeconds}&quot;
+              </span>
+            </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             {savedCount > 0 && (
               <button
                 type="button"
                 onClick={jumpToNextSaved}
-                className="text-[11px] bg-[#dfd8ca] px-1.5 py-0.5 rounded border border-[#aba18e] font-bold"
+                className="text-[11px] bg-[#dfd8ca] px-1.5 py-0.5 rounded border border-[#aba18e] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
               >
-                ⏭ Câu lưu ({savedCount})
+                <SkipForward className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="font-mono tabular-nums">{savedCount}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => handleSubmit()}
               disabled={submitting}
-              className="px-2 py-0.5 bg-[#b91c1c] text-white text-[11px] font-bold rounded shadow-xs"
+              className="px-2 py-0.5 bg-[#b91c1c] hover:bg-[#991b1b] text-white text-[11px] font-bold rounded transition-colors duration-200 cursor-pointer whitespace-nowrap"
             >
               Nộp bài
             </button>
           </div>
         </div>
 
-        {/* 3. Thân ứng dụng: Cột Thí sinh bên trái (Desktop) & Trang giấy thi bên phải */}
+        {/* 3. Thân ứng dụng */}
         <div className="flex-1 flex overflow-hidden p-1.5 sm:p-2.5 md:p-3 gap-2 sm:gap-2.5 bg-[#cfc6b4]">
-          
-          {/* CỘT TRÁI: Thẻ Sinh Viên Chuẩn Phòng Thi (Chỉ hiện trên desktop/tablet md:) */}
-          <aside className="hidden md:flex w-60 sm:w-68 md:w-76 bg-[#dfd7c8] border border-[#a89f8d] flex-col p-3 text-[#000000] shrink-0 select-text rounded-xs shadow-xs overflow-y-auto">
+          <aside className="hidden md:flex w-60 sm:w-68 md:w-76 bg-[#dfd7c8] border border-[#a89f8d] flex-col p-3 text-[#000000] shrink-0 select-text rounded-xs overflow-y-auto">
             {renderStudentCard(false)}
           </aside>
 
-          {/* CỘT PHẢI: Khung giấy thi (Chiếm 100% chiều rộng trên mobile) */}
-          <main className="flex-1 w-full flex flex-col bg-[#fcf9f0] border border-[#aba18e] rounded-xs shadow-xs overflow-hidden">
-            
-            {/* Nội dung đề thi cuộn mượt mà */}
+          <main className="flex-1 w-full flex flex-col bg-[#fcf9f0] border border-[#aba18e] rounded-xs overflow-hidden">
             <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 lg:p-8 font-serif text-[#000000] select-text">
-              
-              {/* Vạch kẻ phân đoạn :: Câu hỏi :: */}
               <div className="relative flex items-center justify-center my-1.5 sm:my-2 text-xs md:text-sm text-[#444444] font-mono">
-                <div className="border-t border-dashed border-[#8c8474] w-full"></div>
-                <span className="absolute bg-[#fcf9f0] px-3 font-serif font-normal text-[14px] sm:text-[15px] text-[#222222]">
+                <div className="border-t border-dashed border-[#8c8474] w-full" />
+                <h2 className="absolute bg-[#fcf9f0] px-3 font-serif font-normal text-[14px] sm:text-[15px] text-[#222222]">
                   :: Câu hỏi ::
-                </span>
+                </h2>
               </div>
 
-              {/* Nội dung câu hỏi và code snippet (Times New Roman, thụt lề chuẩn, font 16-18px) */}
-              <div 
+              <div
                 className="text-[16px] sm:text-[17px] md:text-[18px] leading-relaxed my-3 sm:my-4 text-[#000000] whitespace-pre-wrap break-words"
                 style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
               >
                 <FormattedText text={currentQuestion.question_text} />
               </div>
 
-              {/* Ảnh minh họa câu hỏi nếu có trong iTest */}
-              {Boolean((currentQuestion as any).question_image || (currentQuestion as any).image) && (
+              {Boolean(currentQuestionImage) && (
                 <div className="my-3 sm:my-4 flex justify-center">
-                  <div className="relative group max-w-full sm:max-w-xl border-2 border-[#b8b09e] bg-white p-2 rounded-xs shadow-xs">
-                    <img 
-                      src={(currentQuestion as any).question_image || (currentQuestion as any).image} 
-                      alt="Hình minh họa câu hỏi" 
-                      className="max-h-72 sm:max-h-80 w-auto object-contain cursor-zoom-in mx-auto"
-                      onClick={() => setZoomedImage((currentQuestion as any).question_image || (currentQuestion as any).image)}
+                  <button
+                    type="button"
+                    onClick={() => setZoomedImage(currentQuestionImage)}
+                    aria-label="Phóng to hình minh họa câu hỏi"
+                    className="group max-w-full sm:max-w-xl border-2 border-[#b8b09e] bg-white p-2 rounded-xs cursor-zoom-in transition-colors duration-200 hover:border-[#0f3d75]"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={currentQuestionImage!}
+                      alt="Hình minh họa câu hỏi"
+                      className="max-h-72 sm:max-h-80 min-h-[120px] w-auto object-contain mx-auto"
                     />
-                    <div 
-                      className="text-[11px] text-[#555] text-center mt-1.5 font-sans flex items-center justify-center gap-1 cursor-pointer hover:text-[#2563eb]"
-                      onClick={() => setZoomedImage((currentQuestion as any).question_image || (currentQuestion as any).image)}
-                    >
-                      <Maximize2 className="w-3 h-3 text-[#2563eb]" />
+                    <span className="text-[11px] text-[#444] text-center mt-1.5 font-sans flex items-center justify-center gap-1 group-hover:text-[#0f3d75]">
+                      <Maximize2 className="w-3 h-3 text-[#0f3d75] shrink-0" aria-hidden="true" />
                       <span>Bấm vào hình để phóng to xem chi tiết</span>
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                 </div>
               )}
 
-              {/* Vạch kẻ phân đoạn :: Trả lời :: */}
               <div className="relative flex items-center justify-center my-4 sm:my-6 text-xs md:text-sm text-[#444444] font-mono">
-                <div className="border-t border-dashed border-[#8c8474] w-full"></div>
-                <span className="absolute bg-[#fcf9f0] px-3 font-serif font-normal text-[14px] sm:text-[15px] text-[#222222]">
+                <div className="border-t border-dashed border-[#8c8474] w-full" />
+                <h2 className="absolute bg-[#fcf9f0] px-3 font-serif font-normal text-[14px] sm:text-[15px] text-[#222222]">
                   :: Trả lời ::
-                </span>
+                </h2>
               </div>
 
-              {/* Danh sách lựa chọn A, B, C, D hiển thị cách dòng chuẩn theo ảnh, font 15-17px */}
-              <div 
-                className="space-y-3 sm:space-y-4 text-[15px] sm:text-[16px] md:text-[17px] text-[#000000] max-w-4xl pt-1"
+              <div
+                className="space-y-2.5 sm:space-y-3 text-[15px] sm:text-[16px] md:text-[17px] text-[#000000] max-w-4xl pt-1"
                 style={{ fontFamily: '"Times New Roman", Times, Georgia, serif' }}
               >
                 {currentQuestion.options.map((option, idx) => {
                   const isSelected = currentAnsId === option.id;
                   const hasAnswered = !!currentAnsId;
-                  const isCorrect = option.is_correct === 1 || option.is_correct === true || String(option.is_correct) === '1' || String(option.is_correct) === 'true';
+                  const isCorrect = isOptionCorrect(option.is_correct);
 
-                  let optHighlight = "hover:bg-[#f3efe4]/80";
+                  let optHighlight = "border border-transparent hover:bg-[#f3efe4]";
                   if (isSelected) {
-                    optHighlight = "bg-[#e8f0fe] font-semibold text-[#0f2e5c] border border-[#1a569d] pl-2 sm:pl-2.5";
+                    optHighlight =
+                      "bg-[#e8f0fe] font-semibold text-[#0f2e5c] border border-[#1a569d]";
                   }
 
                   if (isPractice && hasAnswered) {
                     if (isCorrect) {
-                      optHighlight = "bg-emerald-100 text-emerald-950 font-semibold border border-emerald-600 pl-2 sm:pl-2.5";
+                      optHighlight =
+                        "bg-emerald-100 text-emerald-950 font-semibold border border-emerald-700";
                     } else if (isSelected && !isCorrect) {
-                      optHighlight = "bg-rose-100 text-rose-950 font-semibold border border-rose-600 pl-2 sm:pl-2.5";
+                      optHighlight =
+                        "bg-rose-100 text-rose-950 font-semibold border border-rose-700";
                     }
                   }
 
                   return (
-                    <div
+                    <button
                       key={option.id}
+                      type="button"
+                      disabled={isPractice && hasAnswered}
+                      aria-pressed={isSelected}
                       onClick={() => (!isPractice || !hasAnswered) && handleSelectOption(option.id)}
                       className={cn(
-                        "py-2 px-2 sm:px-2.5 rounded-xs transition-colors cursor-pointer flex items-baseline gap-2 sm:gap-2.5 leading-relaxed active:bg-[#ede7da]",
+                        "w-full text-left py-2 px-2.5 rounded-xs transition-colors duration-200 flex items-baseline gap-2 sm:gap-2.5 leading-relaxed cursor-pointer disabled:cursor-default",
                         optHighlight
                       )}
                     >
                       <span className="font-serif font-bold text-[#000000] shrink-0">
                         {letters[idx]})
                       </span>
-                      <div className="flex-1 break-words">
+                      <span className="flex-1 break-words">
                         <FormattedText text={cleanOptionPrefix(option.option_text)} />
-                      </div>
+                      </span>
                       {isPractice && hasAnswered && isCorrect && (
-                        <span className="text-[11px] sm:text-xs bg-emerald-600 text-white font-sans px-1.5 sm:px-2 py-0.5 rounded-xs font-bold shrink-0">
+                        <span className="text-[11px] sm:text-xs bg-emerald-700 text-white font-sans px-1.5 sm:px-2 py-0.5 rounded-xs font-bold shrink-0 whitespace-nowrap">
                           Đáp án đúng
                         </span>
                       )}
-                    </div>
+                    </button>
                   );
                 })}
               </div>
 
-              {/* Vùng giải thích nếu ở chế độ ôn tập */}
               {isPractice && currentAnsId && (
-                <div className="mt-6 sm:mt-8 p-3 sm:p-3.5 bg-[#f4f0e6] border border-[#c4bcae] rounded-xs text-xs sm:text-sm font-sans text-gray-800">
-                  <div className="font-bold text-[#1e293b] mb-1">
-                    ✓ Đã ghi nhận câu trả lời.
+                <div className="mt-6 sm:mt-8 p-3 sm:p-3.5 bg-[#f4f0e6] border border-[#c4bcae] rounded-xs text-xs sm:text-sm font-sans text-[#1e293b]">
+                  <div className="font-bold text-[#0f172a] mb-1 inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#0f3d75] shrink-0" aria-hidden="true" />
+                    <span>Đã ghi nhận câu trả lời.</span>
                   </div>
-                  {currentQuestion.options.find(o => o.id === currentAnsId)?.is_correct ? (
-                    <p className="text-emerald-700 font-semibold">Bạn đã trả lời chính xác!</p>
+                  {isOptionCorrect(
+                    currentQuestion.options.find((o) => o.id === currentAnsId)?.is_correct
+                  ) ? (
+                    <p className="text-emerald-800 font-semibold">Bạn đã trả lời chính xác!</p>
                   ) : (
-                    <p className="text-rose-700 font-semibold">Đáp án chưa chính xác, hãy chú ý nhé!</p>
+                    <p className="text-rose-800 font-semibold">
+                      Đáp án chưa chính xác, hãy chú ý nhé!
+                    </p>
                   )}
                 </div>
               )}
             </div>
 
-            {/* THANH ĐIỀU KHIỂN DƯỚI: Các nút [ A ] [ B ] [ C ] [ D ] co giãn linh hoạt */}
-            <div className="h-13 sm:h-14 md:h-15 bg-[#dfd7c8] border-t border-[#a89f8d] px-2 sm:px-3.5 flex items-center justify-between shrink-0 shadow-inner gap-1 sm:gap-2">
-              
-              {/* Nhóm bên trái: [ Bảng câu hỏi ] và các phím [ A ] [ B ] [ C ] [ D ] */}
-              <div className="flex items-center gap-1.5 sm:gap-3">
-                {/* Nút Bảng câu hỏi */}
+            {/* THANH ĐIỀU KHIỂN DƯỚI */}
+            <div className="h-14 bg-[#dfd7c8] border-t border-[#a89f8d] px-2 sm:px-3.5 flex items-center justify-between shrink-0 gap-1 sm:gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setShowQuestionPalette(true)}
-                  className="h-9 sm:h-10 px-2 sm:px-3.5 bg-[#fbf8f1] hover:bg-white text-gray-900 text-xs sm:text-sm font-sans font-bold rounded-xs border-2 border-[#6d6657] shadow-xs flex items-center gap-1 active:translate-y-px shrink-0"
+                  className="h-9 sm:h-10 px-2 sm:px-3.5 bg-[#fbf8f1] hover:bg-white text-gray-900 text-xs sm:text-sm font-sans font-bold rounded-xs border-2 border-[#6d6657] flex items-center gap-1.5 transition-colors duration-200 cursor-pointer shrink-0 whitespace-nowrap"
                 >
-                  <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-800" />
+                  <LayoutGrid className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#0f3d75] shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">Bảng câu hỏi</span>
                   <span className="sm:hidden inline">Bảng</span>
                 </button>
 
-                {/* Các nút [ A ] [ B ] [ C ] [ D ] */}
                 <div className="flex items-center gap-1 sm:gap-2">
-                  {['A', 'B', 'C', 'D'].map((letter, idx) => {
+                  {["A", "B", "C", "D"].map((letter, idx) => {
                     const opt = currentQuestion.options[idx];
                     if (!opt) return null;
                     const isSelected = currentAnsId === opt.id;
@@ -928,13 +1065,14 @@ export default function QuizPlayerPage() {
                       <button
                         key={letter}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => handleSelectOption(opt.id)}
                         title={`Chọn đáp án ${letter}`}
                         className={cn(
-                          "w-9 sm:w-12 md:w-14 h-9 sm:h-10 md:h-11 rounded-xs font-sans font-black text-sm sm:text-base md:text-lg border-2 transition-all flex items-center justify-center shadow-xs shrink-0",
+                          "w-9 sm:w-12 md:w-14 h-9 sm:h-10 md:h-11 rounded-xs font-sans font-black text-sm sm:text-base md:text-lg border-2 transition-colors duration-200 flex items-center justify-center shrink-0 cursor-pointer",
                           isSelected
-                            ? "bg-[#0f3d75] text-white border-[#082242] ring-2 ring-blue-400 font-black shadow-md"
-                            : "bg-[#fbf8f1] text-black border-[#6d6657] hover:bg-white active:bg-[#ede7da]"
+                            ? "bg-[#0f3d75] text-white border-[#082242] ring-2 ring-blue-400"
+                            : "bg-[#fbf8f1] text-black border-[#6d6657] hover:bg-white"
                         )}
                       >
                         {letter}
@@ -944,67 +1082,84 @@ export default function QuizPlayerPage() {
                 </div>
               </div>
 
-              {/* Nhóm bên phải: Câu trước / Câu sau */}
               <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                 <button
+                  type="button"
                   disabled={currentQuestionIndex === 0}
-                  onClick={() => setCurrentQuestionIndex(prev => Math.max(0, prev - 1))}
-                  className="h-9 sm:h-10 px-2 sm:px-3 bg-[#fbf8f1] hover:bg-white text-gray-900 text-xs sm:text-sm font-sans font-bold rounded-xs border-2 border-[#6d6657] disabled:opacity-40 shadow-xs flex items-center gap-1 active:translate-y-px"
+                  onClick={() => setCurrentQuestionIndex((prev) => Math.max(0, prev - 1))}
+                  aria-label="Câu trước"
+                  className="h-9 sm:h-10 px-2 sm:px-3 bg-[#fbf8f1] hover:bg-white text-gray-900 text-xs sm:text-sm font-sans font-bold rounded-xs border-2 border-[#6d6657] disabled:opacity-40 flex items-center gap-1 transition-colors duration-200 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="hidden sm:inline">Câu trước</span>
                 </button>
                 <button
+                  type="button"
                   disabled={currentQuestionIndex === questions.length - 1}
-                  onClick={() => setCurrentQuestionIndex(prev => Math.min(questions.length - 1, prev + 1))}
-                  className="h-9 sm:h-10 px-2 sm:px-3 bg-[#0f3d75] hover:bg-[#1a569d] text-white text-xs sm:text-sm font-sans font-bold rounded-xs border-2 border-[#082242] shadow-xs flex items-center gap-1 disabled:opacity-40 active:translate-y-px"
+                  onClick={() =>
+                    setCurrentQuestionIndex((prev) => Math.min(questions.length - 1, prev + 1))
+                  }
+                  aria-label="Câu sau"
+                  className="h-9 sm:h-10 px-2 sm:px-3 bg-[#0f3d75] hover:bg-[#1a569d] text-white text-xs sm:text-sm font-sans font-bold rounded-xs border-2 border-[#082242] flex items-center gap-1 disabled:opacity-40 transition-colors duration-200 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   <span className="hidden sm:inline">Câu sau</span>
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
               </div>
-
             </div>
-
           </main>
         </div>
 
         {/* Mobile Student Info Drawer */}
         {showMobileStudentInfo && (
-          <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div
+            className="fixed inset-0 z-50 md:hidden flex flex-col justify-end bg-black/60 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Thông tin thí sinh và lưu bài"
+          >
             <div className="fixed inset-0" onClick={() => setShowMobileStudentInfo(false)} />
-            <div className="relative w-full max-h-[85vh] bg-[#dfd7c8] border-t border-[#8c8474] rounded-t-xl shadow-2xl z-10 flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200">
+            <div className="relative w-full max-h-[85vh] bg-[#dfd7c8] border-t border-[#8c8474] rounded-t-2xl shadow-2xl z-10 flex flex-col overflow-hidden">
               <div className="bg-[#0a192f] text-[#ffea00] px-4 py-2.5 flex items-center justify-between">
                 <span className="font-bold text-xs">THÔNG TIN THÍ SINH & LƯU BÀI</span>
-                <button 
+                <button
+                  type="button"
+                  aria-label="Đóng thông tin thí sinh"
                   onClick={() => setShowMobileStudentInfo(false)}
-                  className="text-white hover:text-gray-300 font-bold px-2 py-0.5 text-sm"
+                  className="text-white hover:text-gray-200 p-1 rounded cursor-pointer"
                 >
-                  ✕
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
-              <div className="overflow-y-auto flex-1 p-2">
-                {renderStudentCard(true)}
-              </div>
+              <div className="overflow-y-auto flex-1 p-2">{renderStudentCard(true)}</div>
             </div>
           </div>
         )}
 
-        {/* Modal Bảng câu hỏi (Question Grid Palette) cho iTest */}
+        {/* Modal Bảng câu hỏi (iTest) */}
         {showQuestionPalette && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-150">
-            <div className="w-full max-w-xl bg-[#dfd7c8] rounded-xs shadow-2xl border-2 border-[#6d6657] overflow-hidden flex flex-col max-h-[85vh]">
-              
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Danh sách câu hỏi"
+          >
+            <div className="fixed inset-0" onClick={() => setShowQuestionPalette(false)} />
+            <div className="relative z-10 w-full max-w-xl bg-[#dfd7c8] rounded-xs shadow-2xl border-2 border-[#6d6657] overflow-hidden flex flex-col max-h-[85vh]">
               <div className="bg-[#0a192f] text-[#ffea00] px-3.5 py-2.5 flex items-center justify-between border-b-2 border-[#6d6657]">
-                <div className="flex items-center gap-2 font-bold font-sans text-xs sm:text-sm">
-                  <LayoutGrid className="w-4 h-4 text-[#ffea00]" />
-                  <span>DANH SÁCH CÂU HỎI ({Object.keys(answers).length}/{questions.length} ĐÃ LÀM)</span>
+                <div className="flex items-center gap-2 font-bold font-sans text-xs sm:text-sm min-w-0">
+                  <LayoutGrid className="w-4 h-4 text-[#ffea00] shrink-0" aria-hidden="true" />
+                  <span className="truncate font-mono tabular-nums">
+                    DANH SÁCH CÂU HỎI ({answeredCount}/{questions.length} ĐÃ LÀM)
+                  </span>
                 </div>
                 <button
+                  type="button"
+                  aria-label="Đóng bảng câu hỏi"
                   onClick={() => setShowQuestionPalette(false)}
-                  className="text-gray-300 hover:text-white px-2 py-0.5 hover:bg-white/10 rounded-xs text-xs font-bold"
+                  className="text-gray-200 hover:text-white p-1 hover:bg-white/10 rounded-xs cursor-pointer"
                 >
-                  ✕
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
@@ -1015,7 +1170,8 @@ export default function QuizPlayerPage() {
                     const isCurrent = currentQuestionIndex === idx;
                     const isFlagged = !!flaggedQuestions[q.id];
 
-                    let colorClass = "bg-[#fbf8f1] text-gray-800 border-[#aba18e] hover:bg-[#ede7da]";
+                    let colorClass =
+                      "bg-[#fbf8f1] text-gray-900 border-[#aba18e] hover:bg-[#ede7da]";
                     if (isAnswered) {
                       colorClass = "bg-[#0f3d75] text-white border-[#082242] font-bold";
                     }
@@ -1027,19 +1183,23 @@ export default function QuizPlayerPage() {
                       <button
                         key={q.id}
                         type="button"
+                        aria-label={`Câu hỏi ${idx + 1}${isFlagged ? " (Đã lưu)" : ""}`}
                         onClick={() => {
                           setCurrentQuestionIndex(idx);
                           setShowQuestionPalette(false);
                         }}
                         className={cn(
-                          "h-9 rounded-xs border flex items-center justify-center text-xs relative font-medium transition-all shadow-xs",
+                          "h-9 rounded-xs border flex items-center justify-center text-xs font-mono tabular-nums relative font-medium transition-colors duration-200 cursor-pointer",
                           colorClass
                         )}
                       >
                         {idx + 1}
                         {isFlagged && (
-                          <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-amber-500 text-white rounded-full flex items-center justify-center text-[8px] font-bold">
-                            ⚑
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-amber-500 text-white rounded-full flex items-center justify-center"
+                          >
+                            <Flag className="w-2 h-2 fill-current" />
                           </span>
                         )}
                       </button>
@@ -1048,46 +1208,95 @@ export default function QuizPlayerPage() {
                 </div>
               </div>
 
-              <div className="p-3 bg-[#dfd7c8] border-t border-[#aba18e] flex items-center justify-between text-xs text-gray-800 font-sans">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-1">
-                    <span className="w-3.5 h-3.5 bg-[#0f3d75] rounded-xs border border-[#082242]"></span> Đã làm
+              <div className="p-3 bg-[#dfd7c8] border-t border-[#aba18e] flex flex-wrap items-center justify-between gap-2 text-xs text-gray-900 font-sans">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="w-3.5 h-3.5 bg-[#0f3d75] rounded-xs border border-[#082242]" />
+                    <span>Đã làm</span>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <span className="w-3.5 h-3.5 bg-[#fbf8f1] border border-[#aba18e] rounded-xs"></span> Chưa làm
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="w-3.5 h-3.5 bg-[#fbf8f1] border border-[#aba18e] rounded-xs" />
+                    <span>Chưa làm</span>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <span className="w-3.5 h-3.5 bg-amber-500 rounded-xs"></span> Đã lưu
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="w-3.5 h-3.5 bg-amber-500 rounded-xs" />
+                    <span>Đã lưu</span>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowQuestionPalette(false)}
-                  className="px-3.5 py-1.5 bg-[#475569] hover:bg-[#334155] text-white font-bold rounded-xs text-xs"
+                  className="px-3.5 py-1.5 bg-[#475569] hover:bg-[#334155] text-white font-bold rounded-xs text-xs transition-colors duration-200 cursor-pointer"
                 >
                   Đóng
                 </button>
               </div>
-
             </div>
           </div>
         )}
 
+        {/* Lightbox Modal phóng to ảnh (iTest) */}
+        {zoomedImage && (
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-xs p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Phóng to hình ảnh minh họa câu hỏi"
+            onClick={() => setZoomedImage(null)}
+          >
+            <div
+              className="relative max-w-5xl max-h-[90vh] bg-card rounded-2xl border border-border overflow-hidden shadow-2xl flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-secondary/50">
+                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <Maximize2 className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                  <span>Hình ảnh minh họa câu hỏi</span>
+                </span>
+                <button
+                  type="button"
+                  aria-label="Đóng hình ảnh phóng to"
+                  onClick={() => setZoomedImage(null)}
+                  className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors duration-200 cursor-pointer"
+                  title="Đóng (Esc)"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="p-3 sm:p-4 overflow-auto flex items-center justify-center bg-black/30 max-h-[82vh]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={zoomedImage}
+                  alt="Phóng to hình ảnh câu hỏi"
+                  className="max-w-full max-h-[78vh] object-contain rounded-lg"
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
 
   // =========================================================================
-  // GIAO DIỆN 2: OPENQUIZ HIỆN ĐẠI (MODERN UI)
+  // GIAO DIỆN 2: OPENQUIZ HIỆN ĐẠI (2026 MINIMALIST SAAS)
   // =========================================================================
+  const flaggedCount = Object.values(flaggedQuestions).filter(Boolean).length;
+
   const renderModernNavigator = (isModal = false) => (
     <div className="flex flex-col h-full">
-      <div className="p-3.5 md:p-6 font-bold border-b border-border flex items-center justify-between bg-card/50 shrink-0">
-        <span className="text-foreground text-[14px] md:text-[15px]">Bảng câu hỏi ({Object.keys(answers).length}/{questions.length})</span>
-        
-        <div className="flex items-center gap-2">
-          {isPractice && Object.keys(answers).length > 0 && (
-            <button 
+      <div className="p-4 md:p-5 border-b border-border flex items-center justify-between gap-2 bg-card shrink-0">
+        <div className="min-w-0">
+          <h2 className="text-sm font-bold text-foreground truncate">Bảng câu hỏi</h2>
+          <p className="text-[11px] font-mono tabular-nums text-muted-foreground mt-0.5">
+            {answeredCount}/{questions.length} đã trả lời
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isPractice && answeredCount > 0 && (
+            <button
+              type="button"
               onClick={async () => {
                 setClearing(true);
                 try {
@@ -1095,9 +1304,8 @@ export default function QuizPlayerPage() {
                   questions.forEach((q, idx) => {
                     const ansId = answers[q.id];
                     if (ansId) {
-                      const opt = q.options.find(o => o.id === ansId);
-                      const isOptCorrect = opt && (opt.is_correct === 1 || opt.is_correct === true || String(opt.is_correct) === '1' || String(opt.is_correct) === 'true');
-                      if (!isOptCorrect) {
+                      const opt = q.options.find((o) => o.id === ansId);
+                      if (!opt || !isOptionCorrect(opt.is_correct)) {
                         wrongIndices.push(idx);
                       }
                     }
@@ -1122,7 +1330,7 @@ export default function QuizPlayerPage() {
                 }
               }}
               disabled={clearing}
-              className="px-2.5 py-1 rounded-md text-xs font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/15 border border-amber-500/25 transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 border border-amber-500/25 transition-colors duration-200 cursor-pointer whitespace-nowrap disabled:opacity-50"
             >
               {clearing ? "Đang lọc..." : "Làm lại câu sai"}
             </button>
@@ -1130,28 +1338,31 @@ export default function QuizPlayerPage() {
 
           {isModal && (
             <button
+              type="button"
+              aria-label="Đóng bảng câu hỏi"
               onClick={() => setShowMobilePaletteModern(false)}
-              className="p-1 rounded-lg hover:bg-muted text-muted-foreground text-sm font-bold"
+              className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors duration-200 cursor-pointer"
             >
-              ✕
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           )}
         </div>
       </div>
-      
-      <div className="flex-1 overflow-y-auto min-h-0 p-3.5 md:p-6 scrollbar-hide">
-        <div className="grid grid-cols-5 gap-2 md:gap-2.5">
+
+      <div className="flex-1 overflow-y-auto min-h-0 p-4 md:p-5 scrollbar-hide">
+        <div className="grid grid-cols-5 gap-2">
           {questions.map((q, idx) => {
             const isAnswered = !!answers[q.id];
             let isCorrect = false;
             let isWrong = false;
 
             if (isPractice && isAnswered) {
-              const selectedOpt = q.options.find(o => o.id === answers[q.id]);
-              const isOptCorrect = selectedOpt && (selectedOpt.is_correct === 1 || selectedOpt.is_correct === true || String(selectedOpt.is_correct) === '1' || String(selectedOpt.is_correct) === 'true');
-              
-              if (isOptCorrect) isCorrect = true;
-              else isWrong = true;
+              const selectedOpt = q.options.find((o) => o.id === answers[q.id]);
+              if (selectedOpt && isOptionCorrect(selectedOpt.is_correct)) {
+                isCorrect = true;
+              } else {
+                isWrong = true;
+              }
             }
 
             return (
@@ -1163,7 +1374,7 @@ export default function QuizPlayerPage() {
                 isCorrect={isCorrect}
                 isWrong={isWrong}
                 isFlagged={!!flaggedQuestions[q.id]}
-                onSelect={(selectedIdx: number) => {
+                onSelect={(selectedIdx) => {
                   setCurrentQuestionIndex(selectedIdx);
                   if (isModal) setShowMobilePaletteModern(false);
                 }}
@@ -1172,22 +1383,32 @@ export default function QuizPlayerPage() {
           })}
         </div>
       </div>
-      
+
       {/* Navigator Footer Stats */}
-      <div className="p-3.5 md:p-5 border-t border-border bg-card grid grid-cols-3 gap-2 text-sm font-medium shrink-0 tabular-nums">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-muted-foreground text-[10px] sm:text-[11px] uppercase tracking-wider">Đã làm</span>
-          <span className="text-foreground font-mono font-semibold text-base sm:text-lg">{Object.keys(answers).length}</span>
-        </div>
-        <div className="flex flex-col gap-0.5">
-          <span className="text-muted-foreground text-[10px] sm:text-[11px] uppercase tracking-wider">Đánh dấu</span>
-          <span className="text-amber-600 dark:text-amber-400 font-mono font-semibold text-base sm:text-lg">
-            {Object.values(flaggedQuestions).filter(Boolean).length}
+      <div className="p-4 border-t border-border bg-card grid grid-cols-3 gap-2 shrink-0">
+        <div className="p-2.5 rounded-xl bg-secondary/50 border border-border/70 text-center">
+          <span className="text-muted-foreground text-[10px] font-mono uppercase tracking-wider block">
+            Đã làm
+          </span>
+          <span className="text-foreground font-mono font-bold text-base tabular-nums">
+            {answeredCount}
           </span>
         </div>
-        <div className="flex flex-col gap-0.5">
-          <span className="text-muted-foreground text-[10px] sm:text-[11px] uppercase tracking-wider">Còn lại</span>
-          <span className="text-foreground font-mono font-semibold text-base sm:text-lg">{questions.length - Object.keys(answers).length}</span>
+        <div className="p-2.5 rounded-xl bg-amber-500/5 border border-amber-500/20 text-center">
+          <span className="text-amber-700 dark:text-amber-300 text-[10px] font-mono uppercase tracking-wider block">
+            Đánh dấu
+          </span>
+          <span className="text-amber-700 dark:text-amber-300 font-mono font-bold text-base tabular-nums">
+            {flaggedCount}
+          </span>
+        </div>
+        <div className="p-2.5 rounded-xl bg-secondary/50 border border-border/70 text-center">
+          <span className="text-muted-foreground text-[10px] font-mono uppercase tracking-wider block">
+            Còn lại
+          </span>
+          <span className="text-foreground font-mono font-bold text-base tabular-nums">
+            {questions.length - answeredCount}
+          </span>
         </div>
       </div>
     </div>
@@ -1195,222 +1416,284 @@ export default function QuizPlayerPage() {
 
   return (
     <div className="fixed inset-0 flex flex-col bg-background text-foreground z-50 overflow-hidden font-sans">
-      
-      {/* Top Area */}
-      <header className="h-14 sm:h-16 shrink-0 bg-card/95 backdrop-blur-xs border-b border-border flex flex-col justify-center px-3 sm:px-6 z-20">
-        <div className="flex items-center justify-between w-full relative z-10">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <button 
+      {/* Top Bar */}
+      <header className="relative h-14 sm:h-16 shrink-0 bg-card/95 backdrop-blur-xs border-b border-border flex items-center px-3 sm:px-5 z-20">
+        <div className="flex items-center justify-between w-full gap-2 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+            <button
+              type="button"
               onClick={handleExit}
               aria-label="Thoát về trang chủ"
-              className="p-1.5 -ml-1 text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg transition-colors shrink-0 cursor-pointer"
+              className="p-2 -ml-1 text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg transition-colors duration-200 shrink-0 cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
-            <h1 className="font-semibold text-sm sm:text-base text-foreground tracking-tight truncate max-w-[140px] sm:max-w-md">
-              {quizInfo?.title ? quizInfo.title : `Đang làm bài #${id}`}
-            </h1>
+            <div className="min-w-0 flex-1">
+              <h1 className="font-semibold text-sm sm:text-base text-foreground tracking-tight truncate">
+                {quizInfo?.title ? quizInfo.title : `Đang làm bài #${id}`}
+              </h1>
+              {quizInfo?.category && (
+                <p className="hidden sm:block text-[11px] text-muted-foreground truncate">
+                  {quizInfo.category}
+                </p>
+              )}
+            </div>
           </div>
-          
+
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Nút bật/tắt âm thanh hiệu ứng */}
+            {/* Âm thanh */}
             <button
-              onClick={handleToggleSound}
               type="button"
+              aria-pressed={soundOn}
+              aria-label={soundOn ? "Tắt âm thanh hiệu ứng" : "Bật âm thanh hiệu ứng"}
+              onClick={handleToggleSound}
               title={soundOn ? "Tắt âm thanh hiệu ứng" : "Bật âm thanh hiệu ứng"}
-              className="p-1.5 sm:p-2 rounded-lg border border-border bg-card hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-xl border border-border bg-card hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors duration-200 cursor-pointer inline-flex items-center justify-center shrink-0"
             >
               {soundOn ? (
-                <Volume2 className="w-4 h-4 text-primary" />
+                <Volume2 className="w-4 h-4 text-primary" aria-hidden="true" />
               ) : (
-                <VolumeX className="w-4 h-4 text-muted-foreground" />
+                <VolumeX className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
               )}
             </button>
 
-            {/* Nút điều chỉnh tốc độ Tự động chuyển câu */}
+            {/* Tự chuyển câu */}
             <button
+              type="button"
+              aria-pressed={autoNextDelay > 0}
               onClick={() => {
-                const nextDelay = autoNextDelay === 0 ? 1 : autoNextDelay === 1 ? 2 : autoNextDelay === 2 ? 3 : 0;
+                const nextDelay =
+                  autoNextDelay === 0 ? 1 : autoNextDelay === 1 ? 2 : autoNextDelay === 2 ? 3 : 0;
                 setAutoNextDelay(nextDelay);
                 try {
-                  localStorage.setItem('openquiz_auto_next_delay', String(nextDelay));
+                  localStorage.setItem("openquiz_auto_next_delay", String(nextDelay));
                 } catch {}
               }}
-              type="button"
               title="Bấm để bật hoặc thay đổi thời gian tự động chuyển sang câu tiếp theo"
               className={cn(
-                "flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer select-none",
+                "inline-flex items-center gap-1 px-2.5 h-9 rounded-xl border text-xs font-medium transition-colors duration-200 cursor-pointer select-none whitespace-nowrap shrink-0",
                 autoNextDelay > 0
-                  ? "border-primary/30 bg-primary/10 text-primary font-semibold"
+                  ? "border-primary/35 bg-primary/10 text-primary font-semibold"
                   : "border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary"
               )}
             >
-              <Zap className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Tự chuyển:</span>
-              <span className="font-mono tabular-nums">{autoNextDelay > 0 ? `${autoNextDelay}s` : "Tắt"}</span>
+              <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline">Tự chuyển:</span>
+              <span className="font-mono tabular-nums">
+                {autoNextDelay > 0 ? `${autoNextDelay}s` : "Tắt"}
+              </span>
             </button>
 
-            {/* Nút chuyển đổi nhanh sang iTest Theme */}
+            {/* Đổi sang iTest */}
             <button
-              onClick={() => setTheme('itest')}
+              type="button"
+              onClick={() => setTheme("itest")}
               title="Chuyển sang giao diện mô phỏng phòng thi iTest của trường"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-secondary text-foreground font-medium text-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl border border-border bg-card hover:bg-secondary text-foreground font-medium text-xs transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Monitor className="w-3.5 h-3.5 text-muted-foreground" />
-              <span className="hidden sm:inline">Chuẩn iTest</span>
+              <Monitor className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline">Chuẩn iTest</span>
             </button>
 
-            {/* Nút chia sẻ link làm bài */}
+            {/* Chia sẻ */}
             <button
+              type="button"
               onClick={handleShareQuiz}
+              aria-label="Sao chép link làm bài"
               title="Sao chép link làm bài gửi bạn bè"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-secondary text-foreground text-xs font-medium transition-colors cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl border border-border bg-card hover:bg-secondary text-foreground text-xs font-medium transition-colors duration-200 cursor-pointer whitespace-nowrap shrink-0"
             >
               {copiedShare ? (
                 <>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span className="text-emerald-600 dark:text-emerald-400 font-medium hidden sm:inline">Đã copy!</span>
+                  <CheckCircle2
+                    className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-300 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="text-emerald-700 dark:text-emerald-300 font-semibold hidden lg:inline">
+                    Đã copy!
+                  </span>
                 </>
               ) : (
                 <>
-                  <Share2 className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span className="hidden sm:inline">Chia sẻ</span>
+                  <Share2 className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
+                  <span className="hidden lg:inline">Chia sẻ</span>
                 </>
               )}
             </button>
 
             <QuizTimer />
-            
-            <button 
-              onClick={() => handleSubmit()} 
-              disabled={submitting} 
+
+            <button
+              type="button"
+              onClick={() => handleSubmit()}
+              disabled={submitting}
               aria-label="Nộp bài thi"
-              className="flex items-center gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-3 sm:px-3.5 py-1.5 text-xs sm:text-sm rounded-lg shadow-2xs transition-colors disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-3 sm:px-4 h-9 text-xs sm:text-sm rounded-xl transition-colors duration-200 disabled:opacity-50 disabled:pointer-events-none cursor-pointer whitespace-nowrap shrink-0"
             >
               {submitting ? (
-                <><Loader2 className="w-3.5 h-3.5 animate-spin" /> <span className="hidden sm:inline">Đang nộp...</span></>
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline">Đang nộp...</span>
+                </>
               ) : (
-                <><CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span>Nộp bài</span></>
+                <>
+                  <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Nộp bài</span>
+                </>
               )}
             </button>
           </div>
         </div>
-        
-        {/* Progress bar */}
-        <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-secondary">
-          <div 
-            className="h-full bg-primary transition-all duration-300 ease-out"
-            style={{ width: `${progressPercentage}%` }}
+
+        {/* Progress Bar */}
+        <div
+          className="absolute bottom-0 left-0 right-0 h-0.5 bg-secondary overflow-hidden"
+          role="progressbar"
+          aria-label="Tiến độ làm bài"
+          aria-valuenow={Math.round(progressPercentage)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div
+            className="h-full bg-primary origin-left transition-transform duration-300 ease-out"
+            style={{ transform: `scaleX(${progressPercentage / 100})` }}
           />
         </div>
       </header>
 
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden relative">
-
         {/* LEFT/CENTER: Question Area */}
-        <main className="flex-1 overflow-y-auto p-3.5 sm:p-6 md:p-8 lg:p-12 relative z-10 scrollbar-hide pb-20 md:pb-8">
-          <div 
+        <main className="flex-1 overflow-y-auto p-3.5 sm:p-6 md:p-8 lg:p-10 relative z-10 scrollbar-hide pb-24 md:pb-10">
+          <div
             key={currentQuestion.id}
-            className="max-w-4xl mx-auto flex flex-col min-h-full animate-in fade-in slide-in-from-right-3 duration-200 ease-out motion-reduce:animate-none"
+            className="max-w-3xl xl:max-w-4xl mx-auto flex flex-col min-h-full animate-slide-up motion-reduce:animate-none"
           >
-            <div className="flex items-center justify-between text-xs sm:text-[13px] font-semibold text-muted-foreground uppercase tracking-wider mb-4 sm:mb-5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono tabular-nums text-foreground">Câu {currentQuestionIndex + 1} / {questions.length}</span>
+            {/* Question Meta & Action Chips */}
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="font-mono tabular-nums text-xs sm:text-sm font-bold text-foreground whitespace-nowrap mr-1">
+                  Câu {currentQuestionIndex + 1} / {questions.length}
+                </span>
+
                 <button
                   type="button"
+                  aria-pressed={!!flaggedQuestions[currentQuestion.id]}
                   onClick={toggleFlagCurrent}
                   className={cn(
-                    "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium normal-case tracking-normal border transition-colors cursor-pointer",
+                    "inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-medium border transition-colors duration-200 cursor-pointer whitespace-nowrap",
                     flaggedQuestions[currentQuestion.id]
-                      ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30"
+                      ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/35"
                       : "bg-card text-muted-foreground border-border hover:text-foreground hover:bg-secondary"
                   )}
-                  title="Đánh dấu xem lại trong phiên thi hiện tại"
+                  title="Đánh dấu xem lại trong phiên thi hiện tại (Phím F)"
                 >
-                  <Flag className={cn("w-3 h-3 sm:w-3.5 sm:h-3.5", flaggedQuestions[currentQuestion.id] && "fill-amber-500 text-amber-500")} />
+                  <Flag
+                    className={cn(
+                      "w-3.5 h-3.5 shrink-0",
+                      flaggedQuestions[currentQuestion.id] && "fill-amber-500 text-amber-500"
+                    )}
+                    aria-hidden="true"
+                  />
                   <span>{flaggedQuestions[currentQuestion.id] ? "Đã lưu" : "Lưu sau"}</span>
                 </button>
+
                 <button
                   type="button"
+                  aria-pressed={bookmarkedIds.includes(currentQuestion.id)}
                   onClick={() => handleToggleBookmark(currentQuestion.id)}
                   className={cn(
-                    "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium normal-case tracking-normal border transition-colors cursor-pointer",
+                    "inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-medium border transition-colors duration-200 cursor-pointer whitespace-nowrap",
                     bookmarkedIds.includes(currentQuestion.id)
-                      ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30"
+                      ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/35"
                       : "bg-card text-muted-foreground border-border hover:text-foreground hover:bg-secondary"
                   )}
                   title="Lưu câu hỏi này vào Sổ tay câu khó vĩnh viễn"
                 >
-                  <Bookmark className={cn("w-3 h-3 sm:w-3.5 sm:h-3.5", bookmarkedIds.includes(currentQuestion.id) && "fill-amber-500 text-amber-500")} />
-                  <span>{bookmarkedIds.includes(currentQuestion.id) ? "Đã lưu sổ tay" : "+ Sổ tay"}</span>
+                  <Bookmark
+                    className={cn(
+                      "w-3.5 h-3.5 shrink-0",
+                      bookmarkedIds.includes(currentQuestion.id) && "fill-amber-500 text-amber-500"
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {bookmarkedIds.includes(currentQuestion.id) ? "Đã lưu sổ tay" : "Sổ tay"}
+                  </span>
                 </button>
 
-                {/* Nút Mẹo nhớ 3s */}
                 <button
                   type="button"
                   onClick={() => {
                     setAiModalMode("mnemonic");
                     setShowAskAI(true);
                   }}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium normal-case tracking-normal border transition-colors cursor-pointer bg-card text-foreground border-border hover:bg-secondary"
+                  className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-medium border transition-colors duration-200 cursor-pointer bg-card text-foreground border-border hover:bg-secondary whitespace-nowrap"
                   title="Xem mẹo nhớ nhanh 3 giây & từ khóa ghi nhớ"
                 >
-                  <Lightbulb className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-primary" />
+                  <Lightbulb className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
                   <span>Mẹo nhớ</span>
                 </button>
 
-                {/* Nút Hỏi AI */}
                 <button
                   type="button"
                   onClick={() => {
                     setAiModalMode("explain");
                     setShowAskAI(true);
                   }}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium normal-case tracking-normal border transition-colors cursor-pointer bg-primary/10 text-primary border-primary/25 hover:bg-primary/15"
+                  className="inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg text-xs font-semibold border transition-colors duration-200 cursor-pointer bg-primary/10 text-primary border-primary/25 hover:bg-primary/15 whitespace-nowrap"
                   title="Hỏi AI giải thích hoặc kiểm tra đáp án"
                 >
-                  <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Hỏi AI</span>
                 </button>
               </div>
-              <span className="bg-secondary px-2.5 py-1 rounded-md border border-border text-foreground font-mono font-semibold text-xs normal-case tracking-normal tabular-nums">1 Điểm</span>
+
+              <span className="bg-secondary px-2.5 py-1 rounded-lg border border-border text-foreground font-mono font-semibold text-xs tabular-nums whitespace-nowrap shrink-0">
+                1 Điểm
+              </span>
             </div>
-            
-            <div className="bg-card rounded-xl border border-border p-5 sm:p-6 md:p-8 shadow-2xs mb-4 sm:mb-6 shrink-0">
-              <h2 className="text-[17px] sm:text-[19px] md:text-[22px] font-semibold leading-[1.6] text-foreground break-words">
+
+            {/* Question Card */}
+            <div className="bg-card rounded-2xl border border-border p-5 sm:p-6 md:p-8 mb-4 sm:mb-5 shrink-0">
+              <h2 className="text-[17px] sm:text-[19px] md:text-[21px] font-semibold leading-[1.6] text-foreground break-words">
                 <FormattedText text={currentQuestion.question_text} />
               </h2>
 
-              {/* Ảnh minh họa câu hỏi nếu có trong Modern theme */}
-              {Boolean((currentQuestion as any).question_image || (currentQuestion as any).image) && (
-                <div className="mt-4 pt-4 border-t border-border/60 flex justify-center">
-                  <div className="relative group max-w-full sm:max-w-xl rounded-xl overflow-hidden border border-border bg-secondary/30 p-2 transition-colors hover:border-primary/40">
-                    <img 
-                      src={(currentQuestion as any).question_image || (currentQuestion as any).image} 
-                      alt="Hình minh họa câu hỏi" 
-                      className="max-h-72 sm:max-h-80 w-auto rounded-lg object-contain cursor-zoom-in mx-auto transition-transform group-hover:scale-[1.01]"
-                      onClick={() => setZoomedImage((currentQuestion as any).question_image || (currentQuestion as any).image)}
+              {Boolean(currentQuestionImage) && (
+                <div className="mt-5 pt-4 border-t border-border/70 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setZoomedImage(currentQuestionImage)}
+                    aria-label="Phóng to hình ảnh minh họa câu hỏi"
+                    className="group max-w-full sm:max-w-xl rounded-xl overflow-hidden border border-border bg-secondary/30 p-2 transition-colors duration-200 hover:border-primary/50 cursor-zoom-in text-center"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={currentQuestionImage!}
+                      alt="Hình minh họa câu hỏi"
+                      className="max-h-72 sm:max-h-80 min-h-[120px] w-auto rounded-lg object-contain mx-auto"
                     />
-                    <div 
-                      className="text-xs text-muted-foreground text-center mt-2 flex items-center justify-center gap-1.5 cursor-pointer hover:text-primary transition-colors"
-                      onClick={() => setZoomedImage((currentQuestion as any).question_image || (currentQuestion as any).image)}
-                    >
-                      <Maximize2 className="w-3.5 h-3.5 text-primary" />
-                      <span>Bấm vào hình để xem phóng to chi tiết</span>
-                    </div>
-                  </div>
+                    <span className="text-xs text-muted-foreground mt-2 flex items-center justify-center gap-1.5 group-hover:text-primary transition-colors duration-200">
+                      <Maximize2 className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                      <span>Bấm vào hình để phóng to chi tiết</span>
+                    </span>
+                  </button>
                 </div>
               )}
             </div>
-            
-            <div className="space-y-2.5 sm:space-y-3">
+
+            {/* Options */}
+            <div className="space-y-2.5 sm:space-y-3" role="group" aria-label="Các phương án trả lời">
               {currentQuestion.options.map((option, idx) => {
                 const isSelected = answers[currentQuestion.id] === option.id;
                 const hasAnswered = !!answers[currentQuestion.id];
-                const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
-                
-                let boxClass = "border-border bg-card hover:border-primary/40 hover:bg-secondary/40";
-                let iconClass = "bg-secondary text-muted-foreground border border-border group-hover:border-primary/30 group-hover:text-primary";
+                const letters = ["A", "B", "C", "D", "E", "F"];
+                const letter = letters[idx] || String(idx + 1);
+
+                let boxClass =
+                  "border-border bg-card hover:border-primary/45 hover:bg-secondary/45";
+                let iconClass =
+                  "bg-secondary text-muted-foreground border border-border group-hover:border-primary/30 group-hover:text-primary";
                 let textClass = "text-foreground";
 
                 if (isSelected) {
@@ -1420,139 +1703,180 @@ export default function QuizPlayerPage() {
                 }
 
                 if (isPractice && hasAnswered) {
-                  const isCorrect = option.is_correct === 1 || option.is_correct === true || String(option.is_correct) === '1' || String(option.is_correct) === 'true';
+                  const isCorrect = isOptionCorrect(option.is_correct);
                   if (isCorrect) {
                     boxClass = "border-emerald-500/60 bg-emerald-500/10";
                     iconClass = "bg-emerald-600 text-white border border-emerald-600 font-semibold";
-                    textClass = "text-emerald-800 dark:text-emerald-300 font-semibold";
+                    textClass = "text-emerald-900 dark:text-emerald-200 font-semibold";
                   } else if (isSelected && !isCorrect) {
                     boxClass = "border-rose-500/60 bg-rose-500/10";
                     iconClass = "bg-rose-600 text-white border border-rose-600 font-semibold";
-                    textClass = "text-rose-800 dark:text-rose-300 font-semibold";
+                    textClass = "text-rose-900 dark:text-rose-200 font-semibold";
                   } else {
-                    boxClass = "border-border bg-secondary/30 opacity-55 pointer-events-none";
+                    boxClass = "border-border bg-secondary/30 opacity-60";
                     iconClass = "bg-secondary text-muted-foreground border border-border";
                     textClass = "text-muted-foreground";
                   }
                 }
-                
+
                 return (
-                  <div 
+                  <button
                     key={option.id}
+                    type="button"
+                    disabled={isPractice && hasAnswered}
+                    aria-pressed={isSelected}
                     onClick={() => (!isPractice || !hasAnswered) && handleSelectOption(option.id)}
                     className={cn(
-                      "flex items-center p-3.5 sm:p-4 rounded-xl border transition-colors group cursor-pointer",
-                      (!isPractice || !hasAnswered) ? "active:scale-[0.995]" : "cursor-default",
+                      "w-full text-left flex items-center p-3.5 sm:p-4 rounded-xl border transition-colors duration-200 group gap-3 sm:gap-3.5",
+                      !isPractice || !hasAnswered ? "cursor-pointer" : "cursor-default",
                       boxClass
                     )}
                   >
-                    <div className={cn(
-                      "w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center font-mono font-semibold mr-3 sm:mr-4 transition-colors shrink-0 text-xs sm:text-sm",
-                      iconClass
-                    )}>
-                      {letters[idx]}
-                    </div>
-                    <span className={cn("text-[14px] sm:text-[15px] md:text-[16px] leading-relaxed break-words flex-1", textClass)}>
+                    <span
+                      className={cn(
+                        "w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center font-mono font-semibold transition-colors duration-200 shrink-0 text-xs sm:text-sm",
+                        iconClass
+                      )}
+                    >
+                      {letter}
+                    </span>
+                    <span
+                      className={cn(
+                        "text-[14px] sm:text-[15px] md:text-[16px] leading-relaxed break-words flex-1 min-w-0",
+                        textClass
+                      )}
+                    >
                       <FormattedText text={cleanOptionPrefix(option.option_text)} />
                     </span>
-                    <kbd className="hidden md:inline-flex items-center text-[10px] font-mono font-semibold text-muted-foreground/60 group-hover:text-foreground px-1.5 py-0.5 rounded border border-border/60 bg-muted/30 shrink-0 transition-colors">
-                      {letters[idx]}
+                    <kbd
+                      aria-hidden="true"
+                      className="hidden md:inline-flex items-center text-[10px] font-mono font-semibold text-muted-foreground/70 group-hover:text-foreground px-1.5 py-0.5 rounded-md border border-border bg-secondary/60 shrink-0 transition-colors duration-200"
+                    >
+                      {letter}
                     </kbd>
-                  </div>
+                  </button>
                 );
               })}
             </div>
 
             {/* Desktop Navigation Buttons */}
             <div className="hidden md:flex items-center justify-between pt-8 mt-auto gap-3">
-              <button 
+              <button
+                type="button"
                 disabled={currentQuestionIndex === 0}
-                onClick={() => setCurrentQuestionIndex(prev => prev - 1)}
-                className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl border border-border bg-card text-foreground font-semibold hover:bg-muted transition-colors disabled:opacity-30 disabled:pointer-events-none active:scale-[0.98]"
+                onClick={() => setCurrentQuestionIndex((prev) => prev - 1)}
+                className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl border border-border bg-card text-foreground text-sm font-semibold hover:bg-secondary transition-colors duration-200 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
               >
-                <ChevronLeft className="w-5 h-5" /> Câu trước
+                <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Câu trước</span>
               </button>
-              <button 
+              <button
+                type="button"
                 disabled={currentQuestionIndex === questions.length - 1}
-                onClick={() => setCurrentQuestionIndex(prev => prev + 1)}
-                className="flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-primary text-primary-foreground font-bold hover:bg-primary/90 transition-all disabled:opacity-30 disabled:pointer-events-none shadow-sm hover:shadow-md active:scale-[0.98]"
+                onClick={() => setCurrentQuestionIndex((prev) => prev + 1)}
+                className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors duration-200 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
               >
-                Câu sau <ChevronRight className="w-5 h-5" />
+                <span>Câu sau</span>
+                <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
             </div>
           </div>
         </main>
 
-        {/* Mobile Floating Bottom Bar for Modern Theme */}
-        <div className="md:hidden fixed bottom-0 left-0 right-0 p-2 sm:p-2.5 bg-card/95 backdrop-blur-md border-t border-border flex items-center justify-between gap-2 z-30 shadow-lg">
+        {/* Mobile Floating Bottom Bar */}
+        <div className="md:hidden fixed bottom-0 left-0 right-0 p-2.5 bg-card/95 backdrop-blur-xs border-t border-border flex items-center justify-between gap-2 z-30">
           <button
+            type="button"
             onClick={() => setShowMobilePaletteModern(true)}
-            className="flex items-center gap-1.5 px-3 py-2 bg-secondary text-secondary-foreground rounded-xl text-xs font-semibold border border-border active:bg-muted"
+            className="inline-flex items-center gap-1.5 h-10 px-3 bg-secondary text-secondary-foreground rounded-xl text-xs font-semibold border border-border transition-colors duration-200 cursor-pointer whitespace-nowrap"
           >
-            <LayoutGrid className="w-4 h-4 text-primary" />
-            <span>Câu {currentQuestionIndex + 1}/{questions.length}</span>
+            <LayoutGrid className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+            <span className="font-mono tabular-nums">
+              {currentQuestionIndex + 1}/{questions.length}
+            </span>
           </button>
-          
-          <div className="flex items-center gap-1.5">
+
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
+              type="button"
               disabled={currentQuestionIndex === 0}
-              onClick={() => setCurrentQuestionIndex(prev => prev - 1)}
-              className="px-3 py-2 rounded-xl border border-border bg-card text-foreground font-semibold text-xs disabled:opacity-30 flex items-center gap-1"
+              onClick={() => setCurrentQuestionIndex((prev) => prev - 1)}
+              className="inline-flex items-center gap-1 h-10 px-3 rounded-xl border border-border bg-card text-foreground font-semibold text-xs disabled:opacity-35 transition-colors duration-200 cursor-pointer"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Trước</span>
             </button>
             <button
+              type="button"
               disabled={currentQuestionIndex === questions.length - 1}
-              onClick={() => setCurrentQuestionIndex(prev => prev + 1)}
-              className="px-3 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-xs disabled:opacity-30 flex items-center gap-1"
+              onClick={() => setCurrentQuestionIndex((prev) => prev + 1)}
+              className="inline-flex items-center gap-1 h-10 px-3.5 rounded-xl bg-primary text-primary-foreground font-semibold text-xs disabled:opacity-35 transition-colors duration-200 cursor-pointer"
             >
               <span>Sau</span>
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {/* RIGHT: Question Navigator (Desktop only) */}
-        <aside className="hidden md:flex md:w-[320px] border-l border-border bg-secondary/80 backdrop-blur-md flex-col shrink-0 z-20">
+        <aside className="hidden md:flex md:w-[310px] lg:w-[324px] border-l border-border bg-card/70 flex-col shrink-0 z-20">
           {renderModernNavigator(false)}
         </aside>
 
-        {/* Mobile Bottom Sheet Drawer for Question Navigator */}
+        {/* Mobile Bottom Sheet Drawer */}
         {showMobilePaletteModern && (
-          <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end bg-black/60 backdrop-blur-xs animate-in fade-in">
+          <div
+            className="fixed inset-0 z-50 md:hidden flex flex-col justify-end bg-black/60 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Bảng câu hỏi"
+          >
             <div className="fixed inset-0" onClick={() => setShowMobilePaletteModern(false)} />
-            <div className="relative w-full max-h-[80vh] bg-card border-t border-border rounded-t-2xl shadow-2xl z-10 flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200">
+            <div className="relative w-full max-h-[80vh] bg-card border-t border-border rounded-t-2xl shadow-2xl z-10 flex flex-col overflow-hidden">
               {renderModernNavigator(true)}
             </div>
           </div>
         )}
       </div>
 
-      {/* Cảnh báo chuyển tab (Chế độ thi trực tuyến) */}
+      {/* Tab-Switch Warning Modal */}
       {showWarningModal && (
-        <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-card border-2 border-rose-500 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4 text-center animate-in zoom-in-95 duration-200">
-            <div className="w-14 h-14 rounded-full bg-rose-500/15 text-rose-500 flex items-center justify-center mx-auto border border-rose-500/30">
-              <ShieldAlert className="w-8 h-8" />
+        <div
+          className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tab-warning-title"
+        >
+          <div className="bg-card border border-rose-500/45 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4 text-center animate-scale-in motion-reduce:animate-none">
+            <div
+              className="w-14 h-14 rounded-2xl bg-rose-500/10 text-rose-700 dark:text-rose-300 flex items-center justify-center mx-auto border border-rose-500/25"
+              aria-hidden="true"
+            >
+              <ShieldAlert className="w-7 h-7" />
             </div>
-            <div>
-              <h3 className="text-lg font-bold text-rose-600 dark:text-rose-400">
+            <div className="space-y-2">
+              <h2
+                id="tab-warning-title"
+                className="text-lg font-bold text-rose-700 dark:text-rose-300"
+              >
                 Cảnh báo rời màn hình thi!
-              </h3>
-              <p className="text-sm text-foreground mt-1.5 leading-relaxed">
+              </h2>
+              <p className="text-sm text-foreground leading-relaxed">
                 Hệ thống phát hiện bạn vừa chuyển tab hoặc thu nhỏ cửa sổ làm bài.
               </p>
-              <div className="mt-3 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs font-semibold text-rose-700 dark:text-rose-300">
-                Số lần phát hiện: <span className="text-base font-black text-rose-600 dark:text-rose-400">{tabSwitchCount}</span> lần
+              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                Số lần phát hiện:{" "}
+                <span className="text-base font-mono font-bold tabular-nums">{tabSwitchCount}</span>{" "}
+                lần
               </div>
-              <p className="text-xs text-muted-foreground mt-2">
+              <p className="text-xs text-muted-foreground">
                 Vui lòng tập trung trên trang thi để kết quả được công nhận trung thực.
               </p>
             </div>
             <button
+              type="button"
               onClick={() => setShowWarningModal(false)}
-              className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm rounded-xl transition-all shadow-md active:scale-95 cursor-pointer"
+              className="w-full h-10 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm rounded-xl transition-colors duration-200 cursor-pointer"
             >
               Tôi đã hiểu & Tiếp tục làm bài
             </button>
@@ -1560,7 +1884,7 @@ export default function QuizPlayerPage() {
         </div>
       )}
 
-      {/* Hỏi AI Modal (lazy-loaded khi bấm mở để tối ưu tốc độ tải phòng thi) */}
+      {/* Lazy-loaded AskAIModal */}
       {showAskAI && (
         <AskAIModal
           isOpen={showAskAI}
@@ -1569,13 +1893,12 @@ export default function QuizPlayerPage() {
           options={currentQuestion.options}
           initialMode={aiModalMode}
           correctOptionText={
-            currentQuestion.options.find(
-              (o: any) => o.is_correct === 1 || o.is_correct === true || String(o.is_correct) === '1' || String(o.is_correct) === 'true'
-            )?.option_text
+            currentQuestion.options.find((o) => isOptionCorrect(o.is_correct))?.option_text
           }
           selectedOptionText={
             answers[currentQuestion.id]
-              ? currentQuestion.options.find((o: any) => o.id === answers[currentQuestion.id])?.option_text
+              ? currentQuestion.options.find((o) => o.id === answers[currentQuestion.id])
+                  ?.option_text
               : undefined
           }
           quizTitle={quizInfo?.title}
@@ -1584,32 +1907,38 @@ export default function QuizPlayerPage() {
 
       {/* Lightbox Modal phóng to ảnh câu hỏi */}
       {zoomedImage && (
-        <div 
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-200"
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Phóng to hình ảnh minh họa câu hỏi"
           onClick={() => setZoomedImage(null)}
         >
-          <div 
+          <div
             className="relative max-w-5xl max-h-[90vh] bg-card rounded-2xl border border-border overflow-hidden shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between p-3 border-b border-border bg-muted/50">
-              <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                <Maximize2 className="w-3.5 h-3.5 text-primary" />
-                Hình ảnh minh họa câu hỏi
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-secondary/50">
+              <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <Maximize2 className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                <span>Hình ảnh minh họa câu hỏi</span>
               </span>
-              <button 
+              <button
+                type="button"
+                aria-label="Đóng hình ảnh phóng to"
                 onClick={() => setZoomedImage(null)}
-                className="p-1 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors duration-200 cursor-pointer"
                 title="Đóng (Esc)"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-            <div className="p-2 sm:p-4 overflow-auto flex items-center justify-center bg-black/30 max-h-[82vh]">
-              <img 
-                src={zoomedImage} 
-                alt="Phóng to hình ảnh câu hỏi" 
-                className="max-w-full max-h-[78vh] object-contain rounded-lg shadow-md"
+            <div className="p-3 sm:p-4 overflow-auto flex items-center justify-center bg-black/30 max-h-[82vh]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={zoomedImage}
+                alt="Phóng to hình ảnh câu hỏi"
+                className="max-w-full max-h-[78vh] object-contain rounded-lg"
               />
             </div>
           </div>

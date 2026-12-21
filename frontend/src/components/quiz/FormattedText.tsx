@@ -94,7 +94,7 @@ export function FormattedText({ text, className = "" }: FormattedTextProps) {
   const lines = normalized.split("\n");
 
   return (
-    <span className={cn("whitespace-pre-wrap leading-relaxed inline-block max-w-full", className)}>
+    <span className={cn("whitespace-pre-wrap break-words leading-relaxed inline-block max-w-full", className)}>
       {lines.map((line, idx) => (
         <React.Fragment key={idx}>
           {line}

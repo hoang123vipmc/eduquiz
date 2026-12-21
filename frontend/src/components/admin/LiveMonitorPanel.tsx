@@ -134,8 +134,11 @@ export function LiveMonitorPanel() {
       } else {
         setError(res.data?.message || "Không thể tải dữ liệu giám sát.");
       }
-    } catch (err: any) {
-      setError(err?.response?.data?.message || "Lỗi kết nối máy chủ giám sát.");
+    } catch (err: unknown) {
+      const message =
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+        "Lỗi kết nối máy chủ giám sát.";
+      setError(message);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -180,8 +183,12 @@ export function LiveMonitorPanel() {
 
   if (loading && !data) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div
+        className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground"
+        aria-busy="true"
+        role="status"
+      >
+        <Loader2 className="w-7 h-7 animate-spin text-primary" aria-hidden="true" />
         <p className="text-sm">Đang tải dữ liệu giám sát trực tiếp...</p>
       </div>
     );
@@ -189,12 +196,13 @@ export function LiveMonitorPanel() {
 
   if (error && !data) {
     return (
-      <div className="p-8 rounded-2xl bg-card border border-rose-500/30 text-center space-y-3">
-        <AlertTriangle className="w-8 h-8 text-rose-500 mx-auto" />
+      <div className="p-8 rounded-2xl bg-card border border-destructive/30 text-center space-y-3">
+        <AlertTriangle className="w-8 h-8 text-destructive mx-auto" aria-hidden="true" />
         <p className="text-sm font-semibold text-foreground">{error}</p>
         <button
+          type="button"
           onClick={() => fetchLive(false)}
-          className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 cursor-pointer"
+          className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors duration-200 cursor-pointer"
         >
           Thử lại
         </button>
@@ -208,26 +216,32 @@ export function LiveMonitorPanel() {
   const isFileCache = summary.cache_driver === "file";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5" aria-busy={refreshing}>
       {/* Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-card border border-border">
-        <div className="flex flex-wrap items-center gap-2.5 text-xs">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-semibold">
-            <span className={cn("w-2 h-2 rounded-full bg-emerald-500", autoRefresh && "animate-pulse")} />
-            {autoRefresh ? "Tự động cập nhật 10s" : "Đã tạm dừng"}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-card border border-border">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 font-semibold whitespace-nowrap">
+            <span
+              className={cn(
+                "w-2 h-2 rounded-full bg-emerald-500 shrink-0",
+                autoRefresh && "animate-pulse motion-reduce:animate-none"
+              )}
+              aria-hidden="true"
+            />
+            <span>{autoRefresh ? "Tự động cập nhật 10s" : "Đã tạm dừng"}</span>
           </span>
 
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-secondary text-muted-foreground border border-border font-mono">
-            <Clock className="w-3.5 h-3.5" />
-            {summary.server_time}
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary text-muted-foreground border border-border font-mono tabular-nums whitespace-nowrap">
+            <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>{summary.server_time}</span>
           </span>
 
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border font-mono font-medium",
+              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono font-medium whitespace-nowrap",
               isFileCache
-                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
-                : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
             )}
             title={
               isFileCache
@@ -235,132 +249,194 @@ export function LiveMonitorPanel() {
                 : "Khuyến nghị đặt CACHE_STORE=file trên Render để tải đề nhanh hơn"
             }
           >
-            <Server className="w-3.5 h-3.5" />
-            Cache: {summary.cache_driver}
+            <Server className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Cache: {summary.cache_driver}</span>
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
+            aria-pressed={!autoRefresh}
             onClick={() => setAutoRefresh((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-background hover:bg-secondary text-xs font-medium text-foreground transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-background hover:bg-secondary text-xs font-medium text-foreground transition-colors duration-200 cursor-pointer whitespace-nowrap"
           >
-            {autoRefresh ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            {autoRefresh ? "Tạm dừng" : "Tiếp tục"}
+            {autoRefresh ? (
+              <Pause className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Play className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span>{autoRefresh ? "Tạm dừng" : "Tiếp tục"}</span>
           </button>
 
           <button
             type="button"
             onClick={() => fetchLive(true)}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold transition-colors duration-200 cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
-            <RefreshCcw className={cn("w-3.5 h-3.5", refreshing && "animate-spin")} />
-            Làm mới
+            <RefreshCcw
+              className={cn("w-3.5 h-3.5 shrink-0", refreshing && "animate-spin")}
+              aria-hidden="true"
+            />
+            <span>Làm mới</span>
           </button>
         </div>
       </div>
 
       {/* 4 Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="p-4 rounded-xl bg-card border border-border shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Đang online (5 phút)</span>
-            <Users className="w-4 h-4 text-emerald-500" />
+        <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border space-y-2 transition-colors duration-200 hover:border-primary/30 min-w-0">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+            <span className="truncate">Đang online (5 phút)</span>
+            <span
+              className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <Users className="w-4 h-4" />
+            </span>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-foreground">
+          <p className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-foreground leading-none">
             {summary.online_total}
           </p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground tabular-nums truncate">
             {summary.online_users} thành viên · {summary.online_guests} khách ngoài
           </p>
         </div>
 
-        <div className="p-4 rounded-xl bg-card border border-border shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Đang làm bài</span>
-            <BookOpen className="w-4 h-4 text-primary" />
+        <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border space-y-2 transition-colors duration-200 hover:border-primary/30 min-w-0">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+            <span className="truncate">Đang làm bài</span>
+            <span
+              className="w-8 h-8 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <BookOpen className="w-4 h-4" />
+            </span>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-primary">
+          <p className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-primary leading-none">
             {summary.active_attempts_count}
           </p>
-          <p className="text-[11px] text-muted-foreground">Phiên thi trong 4 giờ gần nhất</p>
+          <p className="text-[11px] text-muted-foreground truncate">
+            Phiên thi trong 4 giờ gần nhất
+          </p>
         </div>
 
-        <div className="p-4 rounded-xl bg-card border border-border shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Lưu lượng (15p / 60p)</span>
-            <ArrowDownToLine className="w-4 h-4 text-blue-500" />
+        <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border space-y-2 transition-colors duration-200 hover:border-primary/30 min-w-0">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+            <span className="truncate">Lưu lượng (15p / 60p)</span>
+            <span
+              className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <ArrowDownToLine className="w-4 h-4" />
+            </span>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-foreground">
-            {summary.requests_last_15m} <span className="text-xs font-normal text-muted-foreground">req</span>
+          <p className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-foreground leading-none">
+            {summary.requests_last_15m}{" "}
+            <span className="text-xs font-normal text-muted-foreground">req</span>
           </p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground font-mono tabular-nums truncate">
             Băng thông 60p: {formatBytesKb(summary.bandwidth_last_60m_kb)}
           </p>
         </div>
 
-        <div className="p-4 rounded-xl bg-card border border-border shadow-2xs space-y-1">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Lỗi HTTP (15 phút)</span>
-            <AlertTriangle className={cn("w-4 h-4", summary.errors_last_15m > 0 ? "text-rose-500" : "text-muted-foreground")} />
+        <div className="p-4 sm:p-5 rounded-2xl bg-card border border-border space-y-2 transition-colors duration-200 hover:border-primary/30 min-w-0">
+          <div className="flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+            <span className="truncate">Lỗi HTTP (15 phút)</span>
+            <span
+              className={cn(
+                "w-8 h-8 rounded-lg border flex items-center justify-center shrink-0",
+                summary.errors_last_15m > 0
+                  ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/20"
+                  : "bg-secondary text-muted-foreground border-border"
+              )}
+              aria-hidden="true"
+            >
+              <AlertTriangle className="w-4 h-4" />
+            </span>
           </div>
           <p
             className={cn(
-              "text-2xl sm:text-3xl font-bold font-mono tabular-nums",
-              summary.errors_last_15m > 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground"
+              "text-2xl sm:text-3xl font-bold font-mono tabular-nums leading-none",
+              summary.errors_last_15m > 0
+                ? "text-rose-700 dark:text-rose-300"
+                : "text-foreground"
             )}
           >
             {summary.errors_last_15m}
           </p>
-          <p className="text-[11px] text-muted-foreground">Mã 4xx / 5xx từ API backend</p>
+          <p className="text-[11px] text-muted-foreground truncate">
+            Mã 4xx / 5xx từ API backend
+          </p>
         </div>
       </div>
 
       {/* Mini 15-min Traffic Bar Chart */}
-      <div className="p-4 rounded-xl bg-card border border-border space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Activity className="w-4 h-4 text-primary" />
-            <h3 className="text-sm font-semibold text-foreground">Lưu lượng request 15 phút gần nhất</h3>
+      <section className="p-4 sm:p-5 rounded-2xl bg-card border border-border space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className="w-7 h-7 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <Activity className="w-3.5 h-3.5" />
+            </span>
+            <h2 className="text-sm font-bold text-foreground truncate">
+              Lưu lượng request 15 phút gần nhất
+            </h2>
           </div>
-          <span className="text-[11px] text-muted-foreground font-mono">Múi giờ VN (+07:00)</span>
+          <span className="text-[11px] text-muted-foreground font-mono tabular-nums whitespace-nowrap">
+            Múi giờ VN (+07:00)
+          </span>
         </div>
-        <div className="grid [grid-template-columns:repeat(15,minmax(0,1fr))] gap-1.5 items-end h-20 pt-2">
+        <div
+          className="grid [grid-template-columns:repeat(15,minmax(0,1fr))] gap-1.5 items-end h-24 pt-2"
+          role="list"
+          aria-label="Biểu đồ lưu lượng request theo từng phút"
+        >
           {traffic_per_minute.map((m) => {
-            const pct = Math.max(6, Math.round((m.requests / maxTrafficReq) * 100));
+            const pct = Math.max(8, Math.round((m.requests / maxTrafficReq) * 100));
             return (
-              <div key={m.minute} className="flex flex-col items-center gap-1 h-full justify-end group">
+              <div
+                key={m.minute}
+                role="listitem"
+                aria-label={`${m.minute}: ${m.requests} request, ${m.errors} lỗi`}
+                className="flex flex-col items-center gap-1 h-full justify-end group"
+              >
                 <div
                   title={`${m.minute}: ${m.requests} req · ${m.errors} lỗi · ${m.bytes_kb} KB`}
-                  style={{ height: `${m.requests === 0 ? 4 : pct}%` }}
+                  style={{ height: `${m.requests === 0 ? 6 : pct}%` }}
                   className={cn(
-                    "w-full rounded-t transition-all",
+                    "w-full rounded-t-md transition-colors duration-200",
                     m.errors > 0
-                      ? "bg-rose-500/80"
+                      ? "bg-rose-500/85 group-hover:bg-rose-500"
                       : m.requests > 0
                       ? "bg-primary/80 group-hover:bg-primary"
                       : "bg-muted"
                   )}
                 />
-                <span className="text-[9px] font-mono text-muted-foreground hidden sm:inline">
+                <span className="text-[9px] font-mono tabular-nums text-muted-foreground hidden sm:inline">
                   {m.minute.slice(3)}
                 </span>
               </div>
             );
           })}
         </div>
-      </div>
+      </section>
 
       {/* Active Quiz Attempts */}
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-primary" />
-            <h3 className="text-sm font-semibold text-foreground">Đang làm bài thi trực tiếp</h3>
+      <section className="bg-card border border-border rounded-2xl overflow-hidden">
+        <div className="px-4 py-3 border-b border-border bg-secondary/40 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <BookOpen className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+            <h2 className="text-sm font-bold text-foreground truncate">
+              Đang làm bài thi trực tiếp
+            </h2>
           </div>
-          <span className="text-xs font-mono text-muted-foreground">{active_attempts.length} phiên</span>
+          <span className="text-xs font-mono tabular-nums text-muted-foreground whitespace-nowrap shrink-0">
+            {active_attempts.length} phiên
+          </span>
         </div>
         {active_attempts.length === 0 ? (
           <div className="p-8 text-center text-xs text-muted-foreground">
@@ -370,7 +446,7 @@ export function LiveMonitorPanel() {
           <div className="overflow-x-auto">
             <table className="w-full text-xs sm:text-sm">
               <thead>
-                <tr className="border-b border-border bg-muted/20 text-left text-[11px] font-semibold text-muted-foreground uppercase">
+                <tr className="border-b border-border bg-secondary/25 text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                   <th className="px-4 py-2.5">Học viên</th>
                   <th className="px-4 py-2.5">Đề thi</th>
                   <th className="px-4 py-2.5">Chế độ</th>
@@ -380,30 +456,36 @@ export function LiveMonitorPanel() {
               </thead>
               <tbody className="divide-y divide-border">
                 {active_attempts.map((a) => (
-                  <tr key={a.id} className="hover:bg-muted/20">
-                    <td className="px-4 py-2.5">
+                  <tr
+                    key={a.id}
+                    className="hover:bg-secondary/35 transition-colors duration-150"
+                  >
+                    <td className="px-4 py-2.5 min-w-0">
                       <p className="font-semibold text-foreground">{a.user_name}</p>
                       <p className="text-[11px] text-muted-foreground">{a.user_email}</p>
                     </td>
-                    <td className="px-4 py-2.5 font-medium text-foreground max-w-[260px] truncate" title={a.quiz_title}>
+                    <td
+                      className="px-4 py-2.5 font-medium text-foreground max-w-[260px] truncate"
+                      title={a.quiz_title}
+                    >
                       {a.quiz_title}
                     </td>
                     <td className="px-4 py-2.5">
                       <span
                         className={cn(
-                          "px-2 py-0.5 rounded-full text-[11px] font-semibold border",
+                          "px-2 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap",
                           a.mode === "practice"
-                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
-                            : "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20"
+                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                            : "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/25"
                         )}
                       >
                         {a.mode === "practice" ? "Ôn tập" : "Thi thử"}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 font-mono tabular-nums text-foreground">
+                    <td className="px-4 py-2.5 font-mono tabular-nums text-foreground whitespace-nowrap">
                       {a.answered_count} / {a.total_questions} câu
                     </td>
-                    <td className="px-4 py-2.5 text-muted-foreground font-mono text-xs">
+                    <td className="px-4 py-2.5 text-muted-foreground font-mono tabular-nums text-xs whitespace-nowrap">
                       {a.started_at} ({a.elapsed_minutes}p)
                     </td>
                   </tr>
@@ -412,18 +494,25 @@ export function LiveMonitorPanel() {
             </table>
           </div>
         )}
-      </div>
+      </section>
 
       {/* 2-Column: Online Sessions + Top IPs */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Online Sessions */}
-        <div className="bg-card border border-border rounded-2xl overflow-hidden flex flex-col">
-          <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-emerald-500" />
-              <h3 className="text-sm font-semibold text-foreground">Người đang online (5 phút)</h3>
+        <section className="bg-card border border-border rounded-2xl overflow-hidden flex flex-col min-w-0">
+          <div className="px-4 py-3 border-b border-border bg-secondary/40 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Users
+                className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                aria-hidden="true"
+              />
+              <h2 className="text-sm font-bold text-foreground truncate">
+                Người đang online (5 phút)
+              </h2>
             </div>
-            <span className="text-xs font-mono text-muted-foreground">{online_sessions.length}</span>
+            <span className="text-xs font-mono tabular-nums text-muted-foreground whitespace-nowrap shrink-0">
+              {online_sessions.length}
+            </span>
           </div>
           {online_sessions.length === 0 ? (
             <div className="p-8 text-center text-xs text-muted-foreground">
@@ -433,30 +522,40 @@ export function LiveMonitorPanel() {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-border bg-muted/20 text-left text-[11px] font-semibold text-muted-foreground uppercase">
+                  <tr className="border-b border-border bg-secondary/25 text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                     <th className="px-3.5 py-2">Tài khoản</th>
-                    <th className="px-3.5 py-2">IP & Thiết bị</th>
+                    <th className="px-3.5 py-2">IP &amp; Thiết bị</th>
                     <th className="px-3.5 py-2">Trang cuối</th>
                     <th className="px-3.5 py-2 text-right">Hoạt động</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {online_sessions.map((s, idx) => (
-                    <tr key={`${s.ip}-${s.user_id || idx}`} className="hover:bg-muted/20">
+                    <tr
+                      key={`${s.ip}-${s.user_id || idx}`}
+                      className="hover:bg-secondary/35 transition-colors duration-150"
+                    >
                       <td className="px-3.5 py-2.5">
                         <p className="font-semibold text-foreground">
                           {s.type === "user" ? s.name : "Khách ngoài"}
                         </p>
-                        {s.email && <p className="text-[11px] text-muted-foreground truncate max-w-[160px]">{s.email}</p>}
+                        {s.email && (
+                          <p className="text-[11px] text-muted-foreground truncate max-w-[160px]">
+                            {s.email}
+                          </p>
+                        )}
                       </td>
                       <td className="px-3.5 py-2.5">
-                        <p className="font-mono text-foreground">{s.ip}</p>
+                        <p className="font-mono tabular-nums text-foreground">{s.ip}</p>
                         <p className="text-[11px] text-muted-foreground">{s.device}</p>
                       </td>
-                      <td className="px-3.5 py-2.5 font-mono text-[11px] text-muted-foreground max-w-[160px] truncate" title={s.last_path}>
+                      <td
+                        className="px-3.5 py-2.5 font-mono text-[11px] text-muted-foreground max-w-[160px] truncate"
+                        title={s.last_path}
+                      >
                         {s.last_path}
                       </td>
-                      <td className="px-3.5 py-2.5 text-right font-mono text-muted-foreground whitespace-nowrap">
+                      <td className="px-3.5 py-2.5 text-right font-mono tabular-nums text-muted-foreground whitespace-nowrap">
                         {formatSecondsAgo(s.seconds_ago)}
                       </td>
                     </tr>
@@ -465,16 +564,23 @@ export function LiveMonitorPanel() {
               </table>
             </div>
           )}
-        </div>
+        </section>
 
         {/* Top IPs */}
-        <div className="bg-card border border-border rounded-2xl overflow-hidden flex flex-col">
-          <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Globe className="w-4 h-4 text-blue-500" />
-              <h3 className="text-sm font-semibold text-foreground">Top địa chỉ IP truy cập</h3>
+        <section className="bg-card border border-border rounded-2xl overflow-hidden flex flex-col min-w-0">
+          <div className="px-4 py-3 border-b border-border bg-secondary/40 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Globe
+                className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0"
+                aria-hidden="true"
+              />
+              <h2 className="text-sm font-bold text-foreground truncate">
+                Top địa chỉ IP truy cập
+              </h2>
             </div>
-            <span className="text-xs font-mono text-muted-foreground">80 req gần nhất</span>
+            <span className="text-xs font-mono tabular-nums text-muted-foreground whitespace-nowrap shrink-0">
+              80 req gần nhất
+            </span>
           </div>
           {top_ips.length === 0 ? (
             <div className="p-8 text-center text-xs text-muted-foreground">
@@ -484,7 +590,7 @@ export function LiveMonitorPanel() {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-border bg-muted/20 text-left text-[11px] font-semibold text-muted-foreground uppercase">
+                  <tr className="border-b border-border bg-secondary/25 text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                     <th className="px-3.5 py-2">Địa chỉ IP</th>
                     <th className="px-3.5 py-2">Người dùng / Thiết bị</th>
                     <th className="px-3.5 py-2 text-right">Requests</th>
@@ -493,24 +599,31 @@ export function LiveMonitorPanel() {
                 </thead>
                 <tbody className="divide-y divide-border">
                   {top_ips.map((item) => (
-                    <tr key={item.ip} className="hover:bg-muted/20">
-                      <td className="px-3.5 py-2.5 font-mono font-semibold text-foreground">
+                    <tr
+                      key={item.ip}
+                      className="hover:bg-secondary/35 transition-colors duration-150"
+                    >
+                      <td className="px-3.5 py-2.5 font-mono tabular-nums font-semibold text-foreground">
                         {item.ip}
-                        <p className="text-[10px] font-normal text-muted-foreground">{item.last_seen_at}</p>
+                        <p className="text-[10px] font-normal text-muted-foreground">
+                          {item.last_seen_at}
+                        </p>
                       </td>
                       <td className="px-3.5 py-2.5">
-                        <p className="font-medium text-foreground">{item.user_name || "Khách ngoài"}</p>
+                        <p className="font-medium text-foreground">
+                          {item.user_name || "Khách ngoài"}
+                        </p>
                         <p className="text-[11px] text-muted-foreground">{item.device}</p>
                       </td>
-                      <td className="px-3.5 py-2.5 text-right font-mono font-semibold text-foreground">
+                      <td className="px-3.5 py-2.5 text-right font-mono tabular-nums font-semibold text-foreground">
                         {item.requests}
                       </td>
-                      <td className="px-3.5 py-2.5 text-right font-mono">
+                      <td className="px-3.5 py-2.5 text-right font-mono tabular-nums">
                         <span
                           className={cn(
-                            "px-1.5 py-0.5 rounded font-semibold",
+                            "px-1.5 py-0.5 rounded-md font-semibold",
                             item.errors > 0
-                              ? "bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                              ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
                               : "text-muted-foreground"
                           )}
                         >
@@ -523,24 +636,30 @@ export function LiveMonitorPanel() {
               </table>
             </div>
           )}
-        </div>
+        </section>
       </div>
 
       {/* Recent Incoming Requests */}
-      <div className="bg-card border border-border rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-border bg-muted/30 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Activity className="w-4 h-4 text-primary" />
-            <h3 className="text-sm font-semibold text-foreground">Nhật ký request bên ngoài vào gần đây</h3>
+      <section className="bg-card border border-border rounded-2xl overflow-hidden">
+        <div className="px-4 py-3 border-b border-border bg-secondary/40 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <Activity className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+            <h2 className="text-sm font-bold text-foreground truncate">
+              Nhật ký request bên ngoài vào gần đây
+            </h2>
           </div>
           <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search
+              className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
             <input
               type="text"
               value={logFilter}
               onChange={(e) => setLogFilter(e.target.value)}
+              aria-label="Lọc nhật ký request theo IP, đường dẫn, tên hoặc mã trạng thái"
               placeholder="Lọc IP, đường dẫn, tên, 404..."
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-background border border-border text-xs text-foreground outline-none focus:border-primary"
+              className="w-full pl-8 pr-3 py-2 rounded-xl bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
             />
           </div>
         </div>
@@ -552,10 +671,10 @@ export function LiveMonitorPanel() {
         ) : (
           <div className="overflow-x-auto max-h-[420px]">
             <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-card border-b border-border">
-                <tr className="text-left text-[11px] font-semibold text-muted-foreground uppercase bg-muted/30">
+              <thead className="sticky top-0 bg-card border-b border-border z-10">
+                <tr className="text-left text-[11px] font-semibold text-muted-foreground uppercase tracking-wider bg-secondary/40">
                   <th className="px-3.5 py-2">Giờ</th>
-                  <th className="px-3.5 py-2">Method & Path</th>
+                  <th className="px-3.5 py-2">Method &amp; Path</th>
                   <th className="px-3.5 py-2">Status</th>
                   <th className="px-3.5 py-2">IP</th>
                   <th className="px-3.5 py-2">Tài khoản</th>
@@ -565,27 +684,34 @@ export function LiveMonitorPanel() {
               </thead>
               <tbody className="divide-y divide-border">
                 {filteredRequests.map((r, idx) => (
-                  <tr key={`${r.ts}-${r.ip}-${idx}`} className="hover:bg-muted/20">
-                    <td className="px-3.5 py-2 font-mono text-muted-foreground whitespace-nowrap">{r.time}</td>
+                  <tr
+                    key={`${r.ts}-${r.ip}-${idx}`}
+                    className="hover:bg-secondary/35 transition-colors duration-150"
+                  >
+                    <td className="px-3.5 py-2 font-mono tabular-nums text-muted-foreground whitespace-nowrap">
+                      {r.time}
+                    </td>
                     <td className="px-3.5 py-2 font-mono">
                       <span className="font-semibold text-primary mr-1.5">{r.method}</span>
                       <span className="text-foreground break-all">{r.path}</span>
                     </td>
-                    <td className="px-3.5 py-2 font-mono">
+                    <td className="px-3.5 py-2 font-mono tabular-nums">
                       <span
                         className={cn(
-                          "px-1.5 py-0.5 rounded font-semibold text-[11px]",
+                          "px-1.5 py-0.5 rounded-md font-semibold text-[11px] whitespace-nowrap",
                           r.status >= 500
-                            ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                            ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
                             : r.status >= 400
-                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
-                            : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                         )}
                       >
                         {r.status}
                       </span>
                     </td>
-                    <td className="px-3.5 py-2 font-mono text-foreground whitespace-nowrap">{r.ip}</td>
+                    <td className="px-3.5 py-2 font-mono tabular-nums text-foreground whitespace-nowrap">
+                      {r.ip}
+                    </td>
                     <td className="px-3.5 py-2">
                       {r.user_name ? (
                         <div>
@@ -596,13 +722,20 @@ export function LiveMonitorPanel() {
                         <span className="text-muted-foreground">Khách</span>
                       )}
                     </td>
-                    <td className="px-3.5 py-2 text-muted-foreground max-w-[200px] truncate" title={r.origin || r.device}>
+                    <td
+                      className="px-3.5 py-2 text-muted-foreground max-w-[200px] truncate"
+                      title={r.origin || r.device}
+                    >
                       <span>{r.device}</span>
-                      {r.origin && <p className="text-[10px] font-mono truncate opacity-75">{r.origin}</p>}
+                      {r.origin && (
+                        <p className="text-[10px] font-mono truncate opacity-75">{r.origin}</p>
+                      )}
                     </td>
-                    <td className="px-3.5 py-2 text-right font-mono text-muted-foreground whitespace-nowrap">
+                    <td className="px-3.5 py-2 text-right font-mono tabular-nums text-muted-foreground whitespace-nowrap">
                       {r.duration_ms}ms
-                      <span className="block text-[10px] opacity-75">{(r.bytes / 1024).toFixed(1)}KB</span>
+                      <span className="block text-[10px] opacity-75">
+                        {(r.bytes / 1024).toFixed(1)}KB
+                      </span>
                     </td>
                   </tr>
                 ))}
@@ -610,7 +743,7 @@ export function LiveMonitorPanel() {
             </table>
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

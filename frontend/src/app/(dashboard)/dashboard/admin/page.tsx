@@ -6,10 +6,24 @@ import api from "@/lib/axios";
 import { useAuthStore } from "@/store/authStore";
 import { cn } from "@/lib/utils";
 import {
-  Users, ShieldCheck, Ban, KeyRound, Trash2, ChevronRight,
-  RefreshCcw, Search, AlertCircle, CheckCircle2, Loader2,
-  UserCog, X, Shield, GraduationCap, BookOpen,
-  ArrowLeft, TrendingUp, Activity
+  Users,
+  ShieldCheck,
+  Ban,
+  KeyRound,
+  Trash2,
+  ChevronRight,
+  RefreshCcw,
+  Search,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  UserCog,
+  X,
+  Shield,
+  GraduationCap,
+  BookOpen,
+  TrendingUp,
+  Activity,
 } from "lucide-react";
 import { LiveMonitorPanel } from "@/components/admin/LiveMonitorPanel";
 
@@ -45,56 +59,100 @@ interface UserDetail {
   }>;
 }
 
+interface PaginationMeta {
+  from: number;
+  to: number;
+  total: number;
+  last_page: number;
+}
+
 // ─────────────────────────────── Helpers ───────────────────────────────
 const roleBadge = (role: string) => {
   if (role === "admin")
-    return "bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20";
+    return "bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25";
   if (role === "teacher")
-    return "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20";
-  return "bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20";
+    return "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/25";
+  return "bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/25";
 };
 
 const roleIcon = (role: string) => {
-  if (role === "admin") return <Shield className="w-3.5 h-3.5" />;
-  if (role === "teacher") return <BookOpen className="w-3.5 h-3.5" />;
-  return <GraduationCap className="w-3.5 h-3.5" />;
+  if (role === "admin") return <Shield className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />;
+  if (role === "teacher") return <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />;
+  return <GraduationCap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />;
 };
 
 const roleLabel = (role: string) =>
   ({ admin: "Quản trị", teacher: "Giáo viên", student: "Học sinh" }[role] ?? role);
 
 const fmtDate = (s: string | null) =>
-  s ? new Date(s).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
+  s
+    ? new Date(s).toLocaleDateString("vi-VN", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      })
+    : "—";
 
 const fmtTime = (sec: number) => {
-  const m = Math.floor(sec / 60), s = sec % 60;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
   return `${m}p ${s}s`;
 };
 
+const getErrMessage = (err: unknown, fallback: string) =>
+  (err as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback;
+
 // ─────────────────────────────── Modal ───────────────────────────────
 function ConfirmModal({
-  title, message, confirmLabel, danger,
-  onConfirm, onCancel, loading
+  title,
+  message,
+  confirmLabel,
+  danger,
+  onConfirm,
+  onCancel,
+  loading,
 }: {
-  title: string; message: string; confirmLabel: string;
-  danger?: boolean; loading?: boolean;
-  onConfirm(): void; onCancel(): void;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  danger?: boolean;
+  loading?: boolean;
+  onConfirm(): void;
+  onCancel(): void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in">
-      <div className="bg-card border border-border rounded-2xl shadow-2xl p-6 max-w-sm w-full mx-4 animate-in zoom-in-95 duration-200">
-        <h3 className="text-lg font-bold text-foreground mb-2">{title}</h3>
-        <p className="text-sm text-muted-foreground mb-6">{message}</p>
-        <div className="flex gap-3 justify-end">
-          <button onClick={onCancel}
-            className="px-4 py-2 rounded-xl border border-border bg-muted text-foreground text-sm font-semibold hover:bg-muted/80 transition-all">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-modal-title"
+    >
+      <div className="bg-card border border-border rounded-2xl shadow-2xl p-6 max-w-sm w-full">
+        <h2 id="confirm-modal-title" className="text-lg font-bold text-foreground mb-2">
+          {title}
+        </h2>
+        <p className="text-sm text-muted-foreground mb-6 leading-relaxed">{message}</p>
+        <div className="flex gap-2.5 justify-end">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="px-4 py-2 rounded-xl border border-border bg-secondary text-foreground text-sm font-semibold hover:bg-secondary/80 transition-colors duration-200 cursor-pointer"
+          >
             Hủy
           </button>
-          <button onClick={onConfirm} disabled={loading}
-            className={cn("px-4 py-2 rounded-xl text-sm font-semibold transition-all active:scale-[0.98] flex items-center gap-2 disabled:opacity-60",
-              danger ? "bg-rose-500 hover:bg-rose-600 text-white" : "bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs")}>
-            {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {confirmLabel}
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={loading}
+            className={cn(
+              "px-4 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer",
+              danger
+                ? "bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                : "bg-primary hover:bg-primary/90 text-primary-foreground"
+            )}
+          >
+            {loading && <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />}
+            <span>{confirmLabel}</span>
           </button>
         </div>
       </div>
@@ -117,13 +175,12 @@ export default function AdminPage() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [users, setUsers] = useState<UserRow[]>([]);
 
-  const [pagination, setPagination] = useState<any>(null);
+  const [pagination, setPagination] = useState<PaginationMeta | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState<number | null>(null);
 
   // Detail panel
   const [selectedUser, setSelectedUser] = useState<UserDetail | null>(null);
@@ -131,7 +188,10 @@ export default function AdminPage() {
 
   // Modals
   const [confirmModal, setConfirmModal] = useState<{
-    title: string; message: string; confirmLabel: string; danger?: boolean;
+    title: string;
+    message: string;
+    confirmLabel: string;
+    danger?: boolean;
     onConfirm(): void;
   } | null>(null);
   const [modalLoading, setModalLoading] = useState(false);
@@ -152,12 +212,14 @@ export default function AdminPage() {
   // ── Fetch overview ──
   useEffect(() => {
     if (authUser?.role === "admin") {
-      api.get("/admin/overview").then(({ data }) => {
-        if (data.success) setOverview(data.data);
-      }).catch(() => {});
+      api
+        .get("/admin/overview")
+        .then(({ data }) => {
+          if (data.success) setOverview(data.data);
+        })
+        .catch(() => {});
     }
   }, [authUser?.role]);
-
 
   // ── Fetch users ──
   const fetchUsers = useCallback(async () => {
@@ -216,18 +278,22 @@ export default function AdminPage() {
           const { data } = await api.patch(`/admin/users/${u.id}/toggle-ban`);
           if (data.success) {
             showToast("success", data.message);
-            setUsers(prev => prev.map(x => x.id === u.id ? { ...x, is_banned: data.data.is_banned } : x));
+            setUsers((prev) =>
+              prev.map((x) => (x.id === u.id ? { ...x, is_banned: data.data.is_banned } : x))
+            );
             if (selectedUser?.user.id === u.id) {
-              setSelectedUser(prev => prev ? { ...prev, user: { ...prev.user, is_banned: data.data.is_banned } } : null);
+              setSelectedUser((prev) =>
+                prev ? { ...prev, user: { ...prev.user, is_banned: data.data.is_banned } } : null
+              );
             }
           }
-        } catch (e: any) {
-          showToast("error", e.response?.data?.message || "Lỗi thao tác.");
+        } catch (e: unknown) {
+          showToast("error", getErrMessage(e, "Lỗi thao tác."));
         } finally {
           setModalLoading(false);
           setConfirmModal(null);
         }
-      }
+      },
     });
   };
 
@@ -243,18 +309,22 @@ export default function AdminPage() {
           const { data } = await api.patch(`/admin/users/${u.id}/role`, { role: newRole });
           if (data.success) {
             showToast("success", "Cập nhật quyền hạn thành công.");
-            setUsers(prev => prev.map(x => x.id === u.id ? { ...x, role: data.data.role } : x));
+            setUsers((prev) =>
+              prev.map((x) => (x.id === u.id ? { ...x, role: data.data.role } : x))
+            );
             if (selectedUser?.user.id === u.id) {
-              setSelectedUser(prev => prev ? { ...prev, user: { ...prev.user, role: data.data.role } } : null);
+              setSelectedUser((prev) =>
+                prev ? { ...prev, user: { ...prev.user, role: data.data.role } } : null
+              );
             }
           }
-        } catch (e: any) {
-          showToast("error", e.response?.data?.message || "Lỗi thao tác.");
+        } catch (e: unknown) {
+          showToast("error", getErrMessage(e, "Lỗi thao tác."));
         } finally {
           setModalLoading(false);
           setConfirmModal(null);
         }
-      }
+      },
     });
   };
 
@@ -270,15 +340,15 @@ export default function AdminPage() {
         try {
           await api.delete(`/admin/users/${u.id}`);
           showToast("success", "Đã xóa tài khoản thành công.");
-          setUsers(prev => prev.filter(x => x.id !== u.id));
+          setUsers((prev) => prev.filter((x) => x.id !== u.id));
           if (selectedUser?.user.id === u.id) setSelectedUser(null);
-        } catch (e: any) {
-          showToast("error", e.response?.data?.message || "Lỗi thao tác.");
+        } catch (e: unknown) {
+          showToast("error", getErrMessage(e, "Lỗi thao tác."));
         } finally {
           setModalLoading(false);
           setConfirmModal(null);
         }
-      }
+      },
     });
   };
 
@@ -289,14 +359,19 @@ export default function AdminPage() {
     setPwdLoading(true);
     setPwdMsg(null);
     try {
-      const { data } = await api.post(`/admin/users/${resetPwdModal.id}/reset-password`, { new_password: newPassword });
+      const { data } = await api.post(`/admin/users/${resetPwdModal.id}/reset-password`, {
+        new_password: newPassword,
+      });
       if (data.success) {
         setPwdMsg({ type: "success", text: data.message });
         setNewPassword("");
-        setTimeout(() => { setResetPwdModal(null); setPwdMsg(null); }, 1800);
+        setTimeout(() => {
+          setResetPwdModal(null);
+          setPwdMsg(null);
+        }, 1800);
       }
-    } catch (e: any) {
-      setPwdMsg({ type: "error", text: e.response?.data?.message || "Lỗi đặt lại mật khẩu." });
+    } catch (e: unknown) {
+      setPwdMsg({ type: "error", text: getErrMessage(e, "Lỗi đặt lại mật khẩu.") });
     } finally {
       setPwdLoading(false);
     }
@@ -304,8 +379,8 @@ export default function AdminPage() {
 
   if (!authUser) {
     return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="flex items-center justify-center min-h-[50vh]" aria-busy="true" role="status">
+        <Loader2 className="w-7 h-7 animate-spin text-primary" aria-hidden="true" />
       </div>
     );
   }
@@ -314,33 +389,44 @@ export default function AdminPage() {
     return null;
   }
 
-
   return (
-    <div className="max-w-7xl mx-auto py-8 px-4 space-y-8">
-
+    <div className="max-w-7xl mx-auto py-6 sm:py-8 px-2 sm:px-4 space-y-6">
       {/* Toast */}
       {toast && (
-        <div className={cn(
-          "fixed top-5 right-5 z-[100] flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-medium shadow-lg border bg-card animate-in slide-in-from-right-4 duration-300",
-          toast.type === "success"
-            ? "text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
-            : "text-rose-700 dark:text-rose-400 border-rose-500/30"
-        )}>
-          {toast.type === "success"
-            ? <CheckCircle2 className="w-4 h-4 shrink-0" />
-            : <AlertCircle className="w-4 h-4 shrink-0" />}
-          {toast.text}
+        <div
+          role="status"
+          aria-live="polite"
+          className={cn(
+            "fixed top-5 right-5 z-[100] flex items-center gap-2.5 px-4 py-3 rounded-xl text-sm font-medium shadow-lg border bg-card",
+            toast.type === "success"
+              ? "text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+              : "text-rose-700 dark:text-rose-300 border-rose-500/30"
+          )}
+        >
+          {toast.type === "success" ? (
+            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          )}
+          <span>{toast.text}</span>
         </div>
       )}
 
       {/* Header + Tab Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
-        <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
-            {activeTab === "live" ? <Activity className="w-5 h-5" /> : <UserCog className="w-5 h-5" />}
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <span
+            className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0"
+            aria-hidden="true"
+          >
+            {activeTab === "live" ? (
+              <Activity className="w-5 h-5" />
+            ) : (
+              <UserCog className="w-5 h-5" />
+            )}
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground truncate">
               {activeTab === "live" ? "Giám sát trực tiếp" : "Quản lý người dùng"}
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
@@ -351,384 +437,594 @@ export default function AdminPage() {
           </div>
         </div>
 
-        <div className="inline-flex p-1 rounded-xl bg-secondary/70 border border-border self-start sm:self-auto">
+        <div
+          role="tablist"
+          aria-label="Chế độ quản trị"
+          className="inline-flex p-1 rounded-xl bg-secondary border border-border self-start sm:self-auto shrink-0"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === "users"}
             onClick={() => setActiveTab("users")}
             className={cn(
-              "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+              "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap",
               activeTab === "users"
                 ? "bg-card text-foreground border border-border shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
+                : "text-muted-foreground hover:text-foreground border border-transparent"
             )}
           >
-            <Users className="w-3.5 h-3.5" />
-            Quản lý người dùng
+            <Users className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Quản lý người dùng</span>
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === "live"}
             onClick={() => setActiveTab("live")}
             className={cn(
-              "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer",
+              "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap",
               activeTab === "live"
                 ? "bg-card text-foreground border border-border shadow-2xs"
-                : "text-muted-foreground hover:text-foreground"
+                : "text-muted-foreground hover:text-foreground border border-transparent"
             )}
           >
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            Giám sát trực tiếp
+            <span
+              className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none shrink-0"
+              aria-hidden="true"
+            />
+            <span>Giám sát trực tiếp</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {activeTab === "live" ? (
         <LiveMonitorPanel />
       ) : (
         <>
-      {/* Overview Stats */}
-      {overview && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-          {[
-            { label: "Tổng người dùng", value: overview.total_users, color: "text-primary" },
-            { label: "Mới trong tuần", value: overview.new_users_week, color: "text-emerald-600 dark:text-emerald-400" },
-            { label: "Lượt thi", value: overview.total_attempts, color: "text-foreground" },
-            { label: "Tài khoản bị khóa", value: overview.banned_users, color: "text-rose-600 dark:text-rose-400" },
-            { label: "Quản trị viên", value: overview.admin_users, color: "text-amber-600 dark:text-amber-400" },
-          ].map(stat => (
-            <div key={stat.label} className="p-4 rounded-xl bg-card border border-border text-center shadow-2xs transition-colors">
-              <p className={cn("text-2xl sm:text-3xl font-bold font-mono tabular-nums", stat.color)}>{stat.value}</p>
-              <p className="text-xs font-medium text-muted-foreground mt-1">{stat.label}</p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Main content: list + detail panel */}
-      <div className={cn("flex gap-6", selectedUser || detailLoading ? "flex-col lg:flex-row" : "")}>
-
-        {/* Users Table */}
-        <div className={cn("flex-1 min-w-0 space-y-4", selectedUser || detailLoading ? "lg:w-1/2" : "w-full")}>
-          
-          {/* Filters */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <input
-                value={search}
-                onChange={e => { setSearch(e.target.value); setPage(1); }}
-                placeholder="Tìm theo tên hoặc email..."
-                className="w-full pl-10 pr-4 py-2.5 bg-card border border-border rounded-xl text-sm text-foreground focus:border-primary outline-none transition-colors"
-              />
-            </div>
-            <select
-              value={roleFilter}
-              onChange={e => { setRoleFilter(e.target.value); setPage(1); }}
-              className="bg-card border border-border rounded-xl px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary"
-            >
-              <option value="">Tất cả vai trò</option>
-              <option value="admin">Quản trị</option>
-              <option value="teacher">Giáo viên</option>
-              <option value="student">Học sinh</option>
-            </select>
-            <select
-              value={statusFilter}
-              onChange={e => { setStatusFilter(e.target.value); setPage(1); }}
-              className="bg-card border border-border rounded-xl px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary"
-            >
-              <option value="">Tất cả trạng thái</option>
-              <option value="active">Hoạt động</option>
-              <option value="banned">Bị khóa</option>
-            </select>
-            <button
-              onClick={fetchUsers}
-              className="p-2.5 rounded-xl border border-border bg-card hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-              title="Làm mới"
-            >
-              <RefreshCcw className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Table */}
-          <div className="bg-card border border-border rounded-2xl overflow-hidden">
-            {loading ? (
-              <div className="flex items-center justify-center py-16">
-                <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          {/* Overview Stats */}
+          {overview && (
+            <section aria-label="Tổng quan tài khoản">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+                {[
+                  { label: "Tổng người dùng", value: overview.total_users, color: "text-primary" },
+                  {
+                    label: "Mới trong tuần",
+                    value: overview.new_users_week,
+                    color: "text-emerald-700 dark:text-emerald-300",
+                  },
+                  { label: "Lượt thi", value: overview.total_attempts, color: "text-foreground" },
+                  {
+                    label: "Tài khoản bị khóa",
+                    value: overview.banned_users,
+                    color: "text-rose-700 dark:text-rose-300",
+                  },
+                  {
+                    label: "Quản trị viên",
+                    value: overview.admin_users,
+                    color: "text-amber-700 dark:text-amber-300",
+                  },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="p-4 rounded-2xl bg-card border border-border text-center transition-colors duration-200 hover:border-primary/30"
+                  >
+                    <p
+                      className={cn(
+                        "text-2xl sm:text-3xl font-bold font-mono tabular-nums leading-none",
+                        stat.color
+                      )}
+                    >
+                      {stat.value}
+                    </p>
+                    <p className="text-xs font-medium text-muted-foreground mt-2">{stat.label}</p>
+                  </div>
+                ))}
               </div>
-            ) : users.length === 0 ? (
-              <div className="py-16 text-center">
-                <Users className="w-10 h-10 text-muted-foreground mx-auto mb-3 opacity-40" />
-                <p className="text-sm text-muted-foreground">Không tìm thấy tài khoản nào.</p>
+            </section>
+          )}
+
+          {/* Main content: list + detail panel */}
+          <div className={cn("flex gap-5", selectedUser || detailLoading ? "flex-col lg:flex-row" : "")}>
+            {/* Users Table */}
+            <section
+              aria-label="Danh sách người dùng"
+              aria-busy={loading}
+              className={cn(
+                "flex-1 min-w-0 space-y-4",
+                selectedUser || detailLoading ? "lg:w-1/2" : "w-full"
+              )}
+            >
+              {/* Filters */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setPage(1);
+                    }}
+                    aria-label="Tìm người dùng theo tên hoặc email"
+                    placeholder="Tìm theo tên hoặc email..."
+                    className="w-full pl-10 pr-4 py-2.5 bg-card border border-border rounded-xl text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-colors"
+                  />
+                </div>
+                <select
+                  value={roleFilter}
+                  onChange={(e) => {
+                    setRoleFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  aria-label="Lọc theo vai trò"
+                  className="bg-card border border-border rounded-xl px-3.5 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer"
+                >
+                  <option value="">Tất cả vai trò</option>
+                  <option value="admin">Quản trị</option>
+                  <option value="teacher">Giáo viên</option>
+                  <option value="student">Học sinh</option>
+                </select>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  aria-label="Lọc theo trạng thái"
+                  className="bg-card border border-border rounded-xl px-3.5 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer"
+                >
+                  <option value="">Tất cả trạng thái</option>
+                  <option value="active">Hoạt động</option>
+                  <option value="banned">Bị khóa</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={fetchUsers}
+                  className="p-2.5 rounded-xl border border-border bg-card hover:bg-secondary transition-colors duration-200 text-muted-foreground hover:text-foreground cursor-pointer"
+                  title="Làm mới"
+                  aria-label="Làm mới danh sách người dùng"
+                >
+                  <RefreshCcw className="w-4 h-4" aria-hidden="true" />
+                </button>
               </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/30">
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Người dùng</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">Vai trò</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Ngày đăng ký</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Lượt thi</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">Trạng thái</th>
-                      <th className="px-4 py-3" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {users.map(u => (
-                      <tr
-                        key={u.id}
-                        className={cn(
-                          "hover:bg-muted/30 transition-colors cursor-pointer",
-                          selectedUser?.user.id === u.id && "bg-muted/50"
-                        )}
-                        onClick={() => openDetail(u)}
-                      >
-                        <td className="px-4 py-3.5">
-                          <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 text-primary text-xs font-bold">
-                              {u.name.charAt(0).toUpperCase()}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="font-semibold text-foreground truncate">{u.name}</p>
-                              <p className="text-xs text-muted-foreground truncate">{u.email}</p>
-                            </div>
+
+              {/* Table */}
+              <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                {loading ? (
+                  <div className="flex items-center justify-center py-16">
+                    <Loader2 className="w-7 h-7 animate-spin text-primary" aria-hidden="true" />
+                  </div>
+                ) : users.length === 0 ? (
+                  <div className="py-16 text-center">
+                    <Users
+                      className="w-10 h-10 text-muted-foreground mx-auto mb-3 opacity-40"
+                      aria-hidden="true"
+                    />
+                    <p className="text-sm text-muted-foreground">Không tìm thấy tài khoản nào.</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-border bg-secondary/40">
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Người dùng
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden sm:table-cell">
+                            Vai trò
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden md:table-cell">
+                            Ngày đăng ký
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">
+                            Lượt thi
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            Trạng thái
+                          </th>
+                          <th className="px-4 py-3" aria-label="Chi tiết" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {users.map((u) => (
+                          <tr
+                            key={u.id}
+                            className={cn(
+                              "hover:bg-secondary/40 transition-colors duration-150 cursor-pointer",
+                              selectedUser?.user.id === u.id && "bg-primary/[0.05]"
+                            )}
+                            onClick={() => openDetail(u)}
+                          >
+                            <td className="px-4 py-3.5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openDetail(u);
+                                }}
+                                className="flex items-center gap-3 text-left w-full min-w-0 cursor-pointer"
+                              >
+                                <span
+                                  className="w-9 h-9 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 text-primary text-xs font-bold"
+                                  aria-hidden="true"
+                                >
+                                  {u.name.charAt(0).toUpperCase()}
+                                </span>
+                                <span className="min-w-0 block">
+                                  <span className="block font-semibold text-foreground truncate">
+                                    {u.name}
+                                  </span>
+                                  <span className="block text-xs text-muted-foreground truncate">
+                                    {u.email}
+                                  </span>
+                                </span>
+                              </button>
+                            </td>
+                            <td className="px-4 py-3.5 hidden sm:table-cell">
+                              <span
+                                className={cn(
+                                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap",
+                                  roleBadge(u.role)
+                                )}
+                              >
+                                {roleIcon(u.role)}
+                                <span>{roleLabel(u.role)}</span>
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5 text-muted-foreground font-mono tabular-nums text-xs hidden md:table-cell whitespace-nowrap">
+                              {fmtDate(u.created_at)}
+                            </td>
+                            <td className="px-4 py-3.5 text-foreground font-mono tabular-nums text-xs hidden lg:table-cell">
+                              {u.attempts_count}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              {u.is_banned ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25 whitespace-nowrap">
+                                  <Ban className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                  <span>Bị khóa</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 whitespace-nowrap">
+                                  <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                  <span>Hoạt động</span>
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <ChevronRight
+                                className="w-4 h-4 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Pagination */}
+              {pagination && pagination.last_page > 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-muted-foreground">
+                  <p className="font-mono tabular-nums">
+                    Hiển thị {pagination.from}–{pagination.to} trong {pagination.total} tài khoản
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => p - 1)}
+                      className="px-3.5 py-1.5 rounded-xl border border-border bg-card text-foreground hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-200 cursor-pointer font-semibold text-xs"
+                    >
+                      Trước
+                    </button>
+                    <button
+                      type="button"
+                      disabled={page >= pagination.last_page}
+                      onClick={() => setPage((p) => p + 1)}
+                      className="px-3.5 py-1.5 rounded-xl border border-border bg-card text-foreground hover:bg-secondary disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-200 cursor-pointer font-semibold text-xs"
+                    >
+                      Sau
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            {/* Detail Panel */}
+            {(selectedUser || detailLoading) && (
+              <aside
+                aria-label="Chi tiết người dùng"
+                aria-busy={detailLoading}
+                className="lg:w-[380px] shrink-0 bg-card border border-border rounded-2xl p-5 space-y-5 self-start"
+              >
+                {detailLoading ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="w-7 h-7 animate-spin text-primary" aria-hidden="true" />
+                  </div>
+                ) : (
+                  selectedUser && (
+                    <>
+                      {/* Header with close */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <div
+                            className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary text-lg font-bold shrink-0"
+                            aria-hidden="true"
+                          >
+                            {selectedUser.user.name.charAt(0).toUpperCase()}
                           </div>
-                        </td>
-                        <td className="px-4 py-3.5 hidden sm:table-cell">
-                          <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold", roleBadge(u.role))}>
-                            {roleIcon(u.role)} {roleLabel(u.role)}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 text-muted-foreground hidden md:table-cell">{fmtDate(u.created_at)}</td>
-                        <td className="px-4 py-3.5 text-muted-foreground hidden lg:table-cell">{u.attempts_count}</td>
-                        <td className="px-4 py-3.5">
-                          {u.is_banned ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                              <Ban className="w-3 h-3" /> Bị khóa
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                              <CheckCircle2 className="w-3 h-3" /> Hoạt động
-                            </span>
+                          <div className="min-w-0">
+                            <h2 className="font-bold text-foreground text-base truncate">
+                              {selectedUser.user.name}
+                            </h2>
+                            <p className="text-xs text-muted-foreground truncate">
+                              {selectedUser.user.email}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedUser(null)}
+                          aria-label="Đóng bảng chi tiết người dùng"
+                          className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+                        >
+                          <X className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap",
+                            roleBadge(selectedUser.user.role)
                           )}
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                        >
+                          {roleIcon(selectedUser.user.role)}
+                          <span>{roleLabel(selectedUser.user.role)}</span>
+                        </span>
+                        {selectedUser.user.is_banned && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25 whitespace-nowrap">
+                            <Ban className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>Bị khóa</span>
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Meta info */}
+                      <div className="grid grid-cols-2 gap-2.5 text-sm">
+                        <div className="p-3 bg-secondary/45 border border-border/70 rounded-xl">
+                          <p className="text-xs text-muted-foreground mb-0.5">Ngày đăng ký</p>
+                          <p className="font-mono tabular-nums font-semibold text-foreground text-xs">
+                            {fmtDate(selectedUser.user.created_at)}
+                          </p>
+                        </div>
+                        <div className="p-3 bg-secondary/45 border border-border/70 rounded-xl">
+                          <p className="text-xs text-muted-foreground mb-0.5">Đăng nhập lần cuối</p>
+                          <p className="font-mono tabular-nums font-semibold text-foreground text-xs">
+                            {fmtDate(selectedUser.user.last_login_at)}
+                          </p>
+                        </div>
+                        <div className="p-3 bg-secondary/45 border border-border/70 rounded-xl col-span-2">
+                          <p className="text-xs text-muted-foreground mb-0.5">Tổng số lượt thi</p>
+                          <p className="font-mono tabular-nums font-semibold text-foreground text-sm">
+                            {selectedUser.user.attempts_count} lượt
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="space-y-2.5">
+                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                          Thao tác
+                        </h3>
+
+                        {/* Toggle ban */}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleBan(selectedUser.user)}
+                          className={cn(
+                            "w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl border text-sm font-semibold transition-colors duration-200 cursor-pointer",
+                            selectedUser.user.is_banned
+                              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15"
+                              : "border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15"
+                          )}
+                        >
+                          {selectedUser.user.is_banned ? (
+                            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <Ban className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>
+                            {selectedUser.user.is_banned ? "Mở khóa tài khoản" : "Khóa tài khoản"}
+                          </span>
+                        </button>
+
+                        {/* Change role */}
+                        <div className="flex items-center gap-2">
+                          <ShieldCheck
+                            className="w-4 h-4 text-muted-foreground shrink-0"
+                            aria-hidden="true"
+                          />
+                          <select
+                            value={selectedUser.user.role}
+                            onChange={(e) => handleChangeRole(selectedUser.user, e.target.value)}
+                            aria-label="Đổi vai trò người dùng"
+                            className="flex-1 bg-card border border-border rounded-xl px-3 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer"
+                          >
+                            <option value="student">Học sinh</option>
+                            <option value="teacher">Giáo viên</option>
+                            <option value="admin">Quản trị viên</option>
+                          </select>
+                          <span className="text-xs text-muted-foreground whitespace-nowrap">
+                            Đổi vai trò
+                          </span>
+                        </div>
+
+                        {/* Reset password */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResetPwdModal(selectedUser.user);
+                            setNewPassword("");
+                            setPwdMsg(null);
+                          }}
+                          className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-border bg-card hover:bg-secondary text-foreground text-sm font-semibold transition-colors duration-200 cursor-pointer"
+                        >
+                          <KeyRound
+                            className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>Đặt lại mật khẩu</span>
+                        </button>
+
+                        {/* Delete */}
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(selectedUser.user)}
+                          className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-rose-500/25 bg-rose-500/5 hover:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-sm font-semibold transition-colors duration-200 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Xóa tài khoản vĩnh viễn</span>
+                        </button>
+                      </div>
+
+                      {/* History */}
+                      {selectedUser.history.length > 0 && (
+                        <div>
+                          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <TrendingUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            <span>Lịch sử thi gần đây</span>
+                          </h3>
+                          <div className="space-y-2">
+                            {selectedUser.history.map((h, i) => (
+                              <div
+                                key={i}
+                                className="flex items-center justify-between p-3 bg-secondary/40 border border-border/60 rounded-xl text-xs gap-2"
+                              >
+                                <p className="font-medium text-foreground truncate flex-1 min-w-0">
+                                  {h.quiz_title || "Đề thi"}
+                                </p>
+                                <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
+                                  <span
+                                    className={cn(
+                                      "font-bold",
+                                      h.score >= 50
+                                        ? "text-emerald-700 dark:text-emerald-300"
+                                        : "text-rose-700 dark:text-rose-300"
+                                    )}
+                                  >
+                                    {h.score}/100
+                                  </span>
+                                  <span className="text-muted-foreground">
+                                    {fmtTime(h.time_taken_seconds)}
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )
+                )}
+              </aside>
             )}
           </div>
 
-          {/* Pagination */}
-          {pagination && pagination.last_page > 1 && (
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <p>Hiển thị {pagination.from}–{pagination.to} trong {pagination.total} tài khoản</p>
-              <div className="flex gap-2">
-                <button
-                  disabled={page <= 1}
-                  onClick={() => setPage(p => p - 1)}
-                  className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 transition-colors"
-                >Trước</button>
-                <button
-                  disabled={page >= pagination.last_page}
-                  onClick={() => setPage(p => p + 1)}
-                  className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 transition-colors"
-                >Sau</button>
+          {/* Confirm Modal */}
+          {confirmModal && (
+            <ConfirmModal
+              title={confirmModal.title}
+              message={confirmModal.message}
+              confirmLabel={confirmModal.confirmLabel}
+              danger={confirmModal.danger}
+              loading={modalLoading}
+              onConfirm={confirmModal.onConfirm}
+              onCancel={() => setConfirmModal(null)}
+            />
+          )}
+
+          {/* Reset Password Modal */}
+          {resetPwdModal && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="reset-pwd-title"
+            >
+              <div className="bg-card border border-border rounded-2xl shadow-2xl p-6 max-w-sm w-full">
+                <h2 id="reset-pwd-title" className="text-lg font-bold text-foreground mb-1">
+                  Đặt lại mật khẩu
+                </h2>
+                <p className="text-sm text-muted-foreground mb-5">
+                  Tài khoản: <span className="font-semibold text-foreground">{resetPwdModal.name}</span>
+                </p>
+                <form onSubmit={handleResetPassword} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="admin-new-password"
+                      className="block text-xs font-semibold text-foreground mb-1.5"
+                    >
+                      Mật khẩu mới (tối thiểu 6 ký tự)
+                    </label>
+                    <input
+                      id="admin-new-password"
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      required
+                      minLength={6}
+                      placeholder="Nhập mật khẩu mới..."
+                      className="w-full bg-background border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary text-foreground placeholder:text-muted-foreground rounded-xl px-4 py-2.5 outline-none transition-colors text-sm"
+                    />
+                  </div>
+                  {pwdMsg && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className={cn(
+                        "flex items-center gap-2 p-3 rounded-xl text-sm border",
+                        pwdMsg.type === "success"
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                          : "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25"
+                      )}
+                    >
+                      {pwdMsg.type === "success" ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      ) : (
+                        <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      )}
+                      <span>{pwdMsg.text}</span>
+                    </div>
+                  )}
+                  <div className="flex gap-2.5 justify-end pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setResetPwdModal(null)}
+                      className="px-4 py-2 rounded-xl border border-border bg-secondary text-foreground text-sm font-semibold hover:bg-secondary/80 transition-colors duration-200 cursor-pointer"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={pwdLoading || !newPassword}
+                      className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold transition-colors duration-200 disabled:opacity-60 inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      {pwdLoading && (
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                      )}
+                      <span>Xác nhận</span>
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           )}
-        </div>
-
-        {/* Detail Panel */}
-        {(selectedUser || detailLoading) && (
-          <div className="lg:w-[380px] shrink-0 bg-card border border-border rounded-2xl p-5 space-y-5 self-start animate-in fade-in slide-in-from-right-4 duration-300">
-            {detailLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="w-7 h-7 animate-spin text-primary" />
-              </div>
-            ) : selectedUser && (
-              <>
-                {/* Close */}
-                <button onClick={() => setSelectedUser(null)}
-                  className="float-right p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
-                  <X className="w-4 h-4" />
-                </button>
-
-                {/* Avatar & identity */}
-                <div className="flex items-center gap-4 pt-1">
-                  <div className="w-14 h-14 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary text-xl font-bold shrink-0">
-                    {selectedUser.user.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-bold text-foreground text-base truncate">{selectedUser.user.name}</p>
-                    <p className="text-xs text-muted-foreground truncate">{selectedUser.user.email}</p>
-                    <div className="flex items-center gap-2 mt-1.5">
-                      <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold", roleBadge(selectedUser.user.role))}>
-                        {roleIcon(selectedUser.user.role)} {roleLabel(selectedUser.user.role)}
-                      </span>
-                      {selectedUser.user.is_banned && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                          <Ban className="w-3 h-3" /> Bị khóa
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Meta info */}
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div className="p-3 bg-muted/40 rounded-xl">
-                    <p className="text-xs text-muted-foreground mb-0.5">Ngày đăng ký</p>
-                    <p className="font-semibold text-foreground">{fmtDate(selectedUser.user.created_at)}</p>
-                  </div>
-                  <div className="p-3 bg-muted/40 rounded-xl">
-                    <p className="text-xs text-muted-foreground mb-0.5">Đăng nhập lần cuối</p>
-                    <p className="font-semibold text-foreground">{fmtDate(selectedUser.user.last_login_at)}</p>
-                  </div>
-                  <div className="p-3 bg-muted/40 rounded-xl col-span-2">
-                    <p className="text-xs text-muted-foreground mb-0.5">Tổng số lượt thi</p>
-                    <p className="font-semibold text-foreground">{selectedUser.user.attempts_count} lượt</p>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="space-y-2.5">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Thao tác</p>
-
-                  {/* Toggle ban */}
-                  <button
-                    onClick={() => handleToggleBan(selectedUser.user)}
-                    className={cn(
-                      "w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-sm font-semibold transition-all active:scale-[0.98]",
-                      selectedUser.user.is_banned
-                        ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20"
-                        : "border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20"
-                    )}
-                  >
-                    {selectedUser.user.is_banned ? <CheckCircle2 className="w-4 h-4" /> : <Ban className="w-4 h-4" />}
-                    {selectedUser.user.is_banned ? "Mở khóa tài khoản" : "Khóa tài khoản"}
-                  </button>
-
-                  {/* Change role */}
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-muted-foreground shrink-0" />
-                    <select
-                      value={selectedUser.user.role}
-                      onChange={e => handleChangeRole(selectedUser.user, e.target.value)}
-                      className="flex-1 bg-card border border-border rounded-xl px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary"
-                    >
-                      <option value="student">Học sinh</option>
-                      <option value="teacher">Giáo viên</option>
-                      <option value="admin">Quản trị viên</option>
-                    </select>
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">Đổi vai trò</span>
-                  </div>
-
-                  {/* Reset password */}
-                  <button
-                    onClick={() => { setResetPwdModal(selectedUser.user); setNewPassword(""); setPwdMsg(null); }}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground text-sm font-semibold transition-colors"
-                  >
-                    <KeyRound className="w-4 h-4 text-amber-500" /> Đặt lại mật khẩu
-                  </button>
-
-                  {/* Delete */}
-                  <button
-                    onClick={() => handleDelete(selectedUser.user)}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-rose-500/20 bg-rose-500/5 hover:bg-rose-500/10 text-rose-700 dark:text-rose-400 text-sm font-semibold transition-all active:scale-[0.98]"
-                  >
-                    <Trash2 className="w-4 h-4" /> Xóa tài khoản vĩnh viễn
-                  </button>
-                </div>
-
-                {/* History */}
-                {selectedUser.history.length > 0 && (
-                  <div>
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
-                      <TrendingUp className="w-3.5 h-3.5" /> Lịch sử thi gần đây
-                    </p>
-                    <div className="space-y-2">
-                      {selectedUser.history.map((h, i) => (
-                        <div key={i} className="flex items-center justify-between p-3 bg-muted/30 rounded-xl text-xs gap-2">
-                          <p className="font-medium text-foreground truncate flex-1">{h.quiz_title || "Đề thi"}</p>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className={cn("font-bold", h.score >= 50 ? "text-emerald-500" : "text-rose-500")}>
-                              {h.score}/100
-                            </span>
-                            <span className="text-muted-foreground">{fmtTime(h.time_taken_seconds)}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Confirm Modal */}
-      {confirmModal && (
-        <ConfirmModal
-          title={confirmModal.title}
-          message={confirmModal.message}
-          confirmLabel={confirmModal.confirmLabel}
-          danger={confirmModal.danger}
-          loading={modalLoading}
-          onConfirm={confirmModal.onConfirm}
-          onCancel={() => setConfirmModal(null)}
-        />
-      )}
-
-      {/* Reset Password Modal */}
-      {resetPwdModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-card border border-border rounded-2xl shadow-2xl p-6 max-w-sm w-full mx-4 animate-in zoom-in-95 duration-200">
-            <h3 className="text-lg font-bold text-foreground mb-1">Đặt lại mật khẩu</h3>
-            <p className="text-sm text-muted-foreground mb-5">
-              Tài khoản: <span className="font-semibold text-foreground">{resetPwdModal.name}</span>
-            </p>
-            <form onSubmit={handleResetPassword} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-foreground mb-2">Mật khẩu mới (tối thiểu 6 ký tự)</label>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={e => setNewPassword(e.target.value)}
-                  required
-                  minLength={6}
-                  placeholder="Nhập mật khẩu mới..."
-                  className="w-full bg-background border border-border focus:border-primary text-foreground rounded-xl px-4 py-3 outline-none transition-colors text-sm"
-                />
-              </div>
-              {pwdMsg && (
-                <div className={cn("flex items-center gap-2 p-3 rounded-xl text-sm border",
-                  pwdMsg.type === "success"
-                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
-                    : "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20")}>
-                  {pwdMsg.type === "success" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-                  {pwdMsg.text}
-                </div>
-              )}
-              <div className="flex gap-3 justify-end pt-1">
-                <button type="button" onClick={() => setResetPwdModal(null)}
-                  className="px-4 py-2 rounded-xl border border-border bg-muted text-foreground text-sm font-semibold hover:bg-muted/80 transition-all">
-                  Hủy
-                </button>
-                <button type="submit" disabled={pwdLoading || !newPassword}
-                  className="px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold transition-colors disabled:opacity-60 flex items-center gap-2 shadow-2xs">
-                  {pwdLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Xác nhận
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
         </>
       )}
     </div>

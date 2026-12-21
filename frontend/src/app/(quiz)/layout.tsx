@@ -33,7 +33,7 @@ export default function QuizLayout({
   if (!isAuthenticated && !localStorage.getItem('auth_token')) return null;
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Không có sidebar/topbar chuẩn để focus vào việc làm bài */}
       {children}
     </div>

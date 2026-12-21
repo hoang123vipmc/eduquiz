@@ -148,122 +148,148 @@ export function AskAIModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={onClose} />
-      <div className="relative w-full sm:max-w-2xl bg-card border border-border rounded-t-2xl sm:rounded-xl shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[85vh] animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-200 overflow-hidden">
+    <div
+      className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ask-ai-modal-title"
+    >
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={onClose} aria-hidden="true" />
+      <div className="relative w-full sm:max-w-2xl bg-card border border-border rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[85dvh] overflow-hidden animate-scale-in">
         
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-secondary/30 shrink-0">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-border bg-secondary/30 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <div className={cn(
-              "w-8 h-8 rounded-lg flex items-center justify-center border shrink-0 transition-colors",
+              "w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 transition-colors duration-200",
               mode === "mnemonic"
-                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
                 : mode === "debate"
-                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25"
                 : "bg-primary/10 text-primary border-primary/20"
             )}>
               {mode === "mnemonic" ? (
-                <Lightbulb className="w-4 h-4" />
+                <Lightbulb className="w-4 h-4" aria-hidden="true" />
               ) : mode === "debate" ? (
-                <AlertTriangle className="w-4 h-4" />
+                <AlertTriangle className="w-4 h-4" aria-hidden="true" />
               ) : (
-                <Sparkles className="w-4 h-4" />
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
               )}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-semibold text-foreground text-sm leading-tight">Trợ lý phân tích AI</h2>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-secondary text-muted-foreground border border-border">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id="ask-ai-modal-title" className="font-semibold text-foreground text-sm leading-tight truncate">
+                  Trợ lý phân tích AI
+                </h2>
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-secondary text-muted-foreground border border-border whitespace-nowrap shrink-0">
                   Gemini AI
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Giải thích chuyên sâu, tạo từ khóa ghi nhớ và đối chiếu đề</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                Giải thích chuyên sâu, tạo từ khóa ghi nhớ và đối chiếu đề
+              </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer">
-            <X className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng"
+            className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors duration-200 cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Question Context */}
         <div className="px-5 py-3 bg-secondary/20 border-b border-border shrink-0">
-          <p className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider mb-1">Câu hỏi đang phân tích</p>
-          <p className="text-xs sm:text-sm text-foreground line-clamp-2 leading-relaxed font-medium">{questionText}</p>
+          <p className="text-[11px] font-mono font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+            Câu hỏi đang phân tích
+          </p>
+          <p className="text-xs sm:text-sm text-foreground line-clamp-2 leading-relaxed font-medium">
+            {questionText}
+          </p>
         </div>
 
         {/* Mode Segmented Control */}
         <div className="px-5 pt-3.5 pb-3 shrink-0">
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-lg bg-secondary/60 border border-border">
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-secondary/60 border border-border" role="group" aria-label="Chế độ phân tích AI">
             <button
+              type="button"
               onClick={() => askAI("explain")}
               disabled={loading}
+              aria-pressed={mode === "explain"}
               className={cn(
-                "flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium text-xs transition-all cursor-pointer disabled:opacity-60",
+                "flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg font-medium text-xs transition-colors duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap min-w-0",
                 mode === "explain"
-                  ? "bg-card text-foreground border border-border shadow-2xs font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-card text-foreground border border-border font-semibold"
+                  : "border border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
-              <MessageSquare className="w-3.5 h-3.5 text-primary shrink-0" />
+              <MessageSquare className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
               <span className="truncate">Giải thích</span>
             </button>
 
             <button
+              type="button"
               onClick={() => askAI("mnemonic")}
               disabled={loading}
+              aria-pressed={mode === "mnemonic"}
               className={cn(
-                "flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium text-xs transition-all cursor-pointer disabled:opacity-60",
+                "flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg font-medium text-xs transition-colors duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap min-w-0",
                 mode === "mnemonic"
-                  ? "bg-card text-foreground border border-border shadow-2xs font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-card text-foreground border border-border font-semibold"
+                  : "border border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
-              <Lightbulb className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <Lightbulb className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
               <span className="truncate">Mẹo nhớ 3s</span>
             </button>
 
             <button
+              type="button"
               onClick={() => askAI("debate")}
               disabled={loading}
+              aria-pressed={mode === "debate"}
               className={cn(
-                "flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md font-medium text-xs transition-all cursor-pointer disabled:opacity-60",
+                "flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg font-medium text-xs transition-colors duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap min-w-0",
                 mode === "debate"
-                  ? "bg-card text-foreground border border-border shadow-2xs font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
+                  ? "bg-card text-foreground border border-border font-semibold"
+                  : "border border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
               <span className="truncate">Kiểm tra đề</span>
             </button>
           </div>
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto px-5 pb-5 min-h-0">
+        <div className="flex-1 overflow-y-auto px-5 pb-5 min-h-0" aria-busy={loading}>
           {loading && (
-            <div className="flex flex-col items-center justify-center py-12 gap-3">
+            <div className="flex flex-col items-center justify-center py-12 gap-3" role="status">
               <div className="w-10 h-10 rounded-lg bg-secondary border border-border flex items-center justify-center text-primary">
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
               </div>
-              <p className="text-xs font-medium text-foreground">
+              <p className="text-xs font-medium text-foreground text-center">
                 {mode === "mnemonic" ? "Đang trích xuất từ khóa và mẹo nhận diện 3 giây..." : "Đang phân tích dữ liệu câu hỏi..."}
               </p>
             </div>
           )}
 
           {error && !loading && (
-            <div className="flex flex-col items-center justify-center py-10 gap-3 text-center">
+            <div className="flex flex-col items-center justify-center py-10 gap-3 text-center" role="alert">
               <div className="w-10 h-10 rounded-lg bg-destructive/10 border border-destructive/20 flex items-center justify-center text-destructive">
-                <AlertTriangle className="w-5 h-5" />
+                <AlertTriangle className="w-5 h-5" aria-hidden="true" />
               </div>
               <p className="text-xs font-semibold text-foreground">Không thể kết nối trợ lý AI</p>
               <p className="text-xs text-muted-foreground max-w-xs">{error}</p>
               <button
+                type="button"
                 onClick={() => askAI(mode)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors duration-200 cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5" /> Thử lại
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Thử lại</span>
               </button>
             </div>
           )}
@@ -277,10 +303,10 @@ export function AskAIModal({
                 <button
                   type="button"
                   onClick={() => askAI("explain")}
-                  className="p-3.5 rounded-lg border border-border bg-secondary/20 hover:bg-secondary/60 hover:border-foreground/20 transition-all text-left cursor-pointer"
+                  className="p-3.5 rounded-xl border border-border bg-secondary/20 hover:bg-secondary/60 hover:border-foreground/20 transition-colors duration-200 text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-2 mb-1.5">
-                    <MessageSquare className="w-4 h-4 text-primary" />
+                    <MessageSquare className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
                     <span className="text-xs font-semibold text-foreground">Giải thích chi tiết</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
@@ -291,10 +317,10 @@ export function AskAIModal({
                 <button
                   type="button"
                   onClick={() => askAI("mnemonic")}
-                  className="p-3.5 rounded-lg border border-border bg-secondary/20 hover:bg-secondary/60 hover:border-foreground/20 transition-all text-left cursor-pointer"
+                  className="p-3.5 rounded-xl border border-border bg-secondary/20 hover:bg-secondary/60 hover:border-foreground/20 transition-colors duration-200 text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-2 mb-1.5">
-                    <Lightbulb className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <Lightbulb className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                     <span className="text-xs font-semibold text-foreground">Mẹo nhớ 3 giây</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
@@ -305,10 +331,10 @@ export function AskAIModal({
                 <button
                   type="button"
                   onClick={() => askAI("debate")}
-                  className="p-3.5 rounded-lg border border-border bg-secondary/20 hover:bg-secondary/60 hover:border-foreground/20 transition-all text-left cursor-pointer"
+                  className="p-3.5 rounded-xl border border-border bg-secondary/20 hover:bg-secondary/60 hover:border-foreground/20 transition-colors duration-200 text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-2 mb-1.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-500" />
+                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
                     <span className="text-xs font-semibold text-foreground">Kiểm tra lỗi đề</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
@@ -322,58 +348,71 @@ export function AskAIModal({
           {!loading && !error && response && (
             <div className="space-y-3">
               {/* Result Toolbar */}
-              <div className="flex items-center justify-between pb-2.5 border-b border-border">
-                <div className="flex items-center gap-2">
-                  <span className={cn(
-                    "w-2 h-2 rounded-full",
-                    mode === "mnemonic" ? "bg-emerald-500" : mode === "debate" ? "bg-amber-500" : "bg-primary"
-                  )} />
-                  <span className="text-xs font-semibold text-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "w-2 h-2 rounded-full shrink-0",
+                      mode === "mnemonic" ? "bg-emerald-500" : mode === "debate" ? "bg-amber-500" : "bg-primary"
+                    )}
+                  />
+                  <h3 className="text-xs font-semibold text-foreground truncate">
                     {mode === "mnemonic"
                       ? "Từ khóa & Mẹo nhận diện nhanh"
                       : mode === "debate"
                       ? "Báo cáo đối chiếu độ chính xác"
                       : "Phân tích & Giải thích đáp án"}
-                  </span>
+                  </h3>
                 </div>
                 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
+                    type="button"
                     onClick={handleSaveTip}
                     className={cn(
-                      "flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors cursor-pointer",
+                      "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors duration-200 cursor-pointer whitespace-nowrap",
                       tipSaved
-                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
                         : "text-muted-foreground hover:text-foreground border-border hover:bg-secondary"
                     )}
                     title="Lưu vào sổ tay cá nhân"
                   >
-                    {tipSaved ? <BookmarkCheck className="w-3.5 h-3.5 text-emerald-500" /> : <Star className="w-3.5 h-3.5" />}
+                    {tipSaved ? (
+                      <BookmarkCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Star className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    )}
                     <span>{tipSaved ? "Đã lưu" : "Lưu ghi chú"}</span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={handleCopy}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground border border-border hover:bg-secondary transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground border border-border hover:bg-secondary transition-colors duration-200 cursor-pointer whitespace-nowrap"
                   >
-                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copied ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    )}
                     <span>{copied ? "Đã chép" : "Sao chép"}</span>
                   </button>
                 </div>
               </div>
 
               {/* Rendered Markdown */}
-              <div className="ai-markdown bg-secondary/20 rounded-lg p-4 text-xs sm:text-sm border border-border leading-relaxed text-foreground/90">
+              <div className="ai-markdown bg-secondary/20 rounded-xl p-4 text-xs sm:text-sm border border-border leading-relaxed text-foreground">
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm, remarkMath]}
                   rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false, trust: false }]]}
                   components={{
-                    h1: ({ children }) => <h1 className="text-base font-semibold mt-4 mb-2 text-foreground first:mt-0">{children}</h1>,
-                    h2: ({ children }) => <h2 className="text-[15px] font-semibold mt-4 mb-1.5 text-foreground first:mt-0">{children}</h2>,
-                    h3: ({ children }) => <h3 className="text-sm font-semibold mt-3 mb-1 text-foreground first:mt-0">{children}</h3>,
-                    p: ({ children }) => <p className="my-1.5 leading-relaxed text-foreground/90">{children}</p>,
-                    ul: ({ children }) => <ul className="my-1.5 ml-5 list-disc space-y-1 text-foreground/90">{children}</ul>,
-                    ol: ({ children }) => <ol className="my-1.5 ml-5 list-decimal space-y-1 text-foreground/90">{children}</ol>,
+                    h1: ({ children }) => <h3 className="text-base font-semibold mt-4 mb-2 text-foreground first:mt-0">{children}</h3>,
+                    h2: ({ children }) => <h3 className="text-[15px] font-semibold mt-4 mb-1.5 text-foreground first:mt-0">{children}</h3>,
+                    h3: ({ children }) => <h4 className="text-sm font-semibold mt-3 mb-1 text-foreground first:mt-0">{children}</h4>,
+                    p: ({ children }) => <p className="my-1.5 leading-relaxed text-foreground">{children}</p>,
+                    ul: ({ children }) => <ul className="my-1.5 ml-5 list-disc space-y-1 text-foreground">{children}</ul>,
+                    ol: ({ children }) => <ol className="my-1.5 ml-5 list-decimal space-y-1 text-foreground">{children}</ol>,
                     li: ({ children }) => <li className="leading-relaxed">{children}</li>,
                     strong: ({ children }) => <strong className="font-semibold text-foreground">{children}</strong>,
                     em: ({ children }) => <em className="italic">{children}</em>,
@@ -387,7 +426,7 @@ export function AskAIModal({
                         <code className="px-1.5 py-0.5 rounded bg-secondary border border-border font-mono text-[12px]" {...props}>{children}</code>
                       );
                     },
-                    pre: ({ children }) => <pre className="my-2 p-3 rounded-lg bg-secondary/80 border border-border overflow-x-auto text-xs">{children}</pre>,
+                    pre: ({ children }) => <pre className="my-2 p-3 rounded-xl bg-secondary/80 border border-border overflow-x-auto text-xs">{children}</pre>,
                     table: ({ children }) => <div className="my-2 overflow-x-auto"><table className="w-full text-left border-collapse text-xs">{children}</table></div>,
                     th: ({ children }) => <th className="border border-border bg-secondary/60 px-2.5 py-1.5 font-semibold text-foreground">{children}</th>,
                     td: ({ children }) => <td className="border border-border px-2.5 py-1.5">{children}</td>,
@@ -400,29 +439,33 @@ export function AskAIModal({
               {/* Quick Actions Footer */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <button
+                  type="button"
                   onClick={() => askAI(mode)}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors border border-border cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors duration-200 border border-border cursor-pointer whitespace-nowrap"
                 >
-                  <RefreshCw className="w-3 h-3" /> Tạo lại phân tích
+                  <RefreshCw className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>Tạo lại phân tích</span>
                 </button>
                 
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {mode !== "mnemonic" && (
                     <button
+                      type="button"
                       onClick={() => askAI("mnemonic")}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-foreground bg-secondary/60 hover:bg-secondary transition-colors border border-border cursor-pointer"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-foreground bg-secondary/60 hover:bg-secondary transition-colors duration-200 border border-border cursor-pointer whitespace-nowrap"
                     >
-                      <Lightbulb className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <Lightbulb className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
                       <span>Xem mẹo nhớ 3s</span>
                     </button>
                   )}
 
                   {mode !== "explain" && (
                     <button
+                      type="button"
                       onClick={() => askAI("explain")}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium text-foreground bg-secondary/60 hover:bg-secondary transition-colors border border-border cursor-pointer"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-foreground bg-secondary/60 hover:bg-secondary transition-colors duration-200 border border-border cursor-pointer whitespace-nowrap"
                     >
-                      <MessageSquare className="w-3.5 h-3.5 text-primary" />
+                      <MessageSquare className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
                       <span>Giải thích chi tiết</span>
                     </button>
                   )}

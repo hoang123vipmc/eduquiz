@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import { useTheme } from "next-themes";
@@ -17,9 +18,32 @@ export function Topbar({ onOpenMobile }: TopbarProps) {
   const { setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      if (searchInputRef.current && searchInputRef.current.offsetParent !== null) {
+        e.preventDefault();
+        searchInputRef.current.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -27,7 +51,7 @@ export function Topbar({ onOpenMobile }: TopbarProps) {
     if (searchTerm.trim()) {
       router.push(`/dashboard/quizzes?search=${encodeURIComponent(searchTerm.trim())}`);
     } else {
-      router.push('/dashboard/quizzes');
+      router.push("/dashboard/quizzes");
     }
   };
 
@@ -36,45 +60,58 @@ export function Topbar({ onOpenMobile }: TopbarProps) {
       {/* Mobile Hamburger & Brand */}
       <div className="flex items-center gap-2 sm:hidden shrink-0">
         <button
+          type="button"
           onClick={onOpenMobile}
           aria-label="Mở menu"
-          className="p-1.5 -ml-1 text-muted-foreground hover:text-foreground rounded-lg hover:bg-secondary transition-colors"
+          className="p-1.5 -ml-1 text-muted-foreground hover:text-foreground rounded-lg hover:bg-secondary transition-colors duration-200 cursor-pointer"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-5 h-5" aria-hidden="true" />
         </button>
-        <div 
-          onClick={() => router.push('/dashboard')}
+        <Link
+          href="/dashboard"
           className="flex items-center gap-2 font-semibold text-foreground cursor-pointer"
         >
-          <img src="/icon.svg" alt="OpenQuiz" className="w-6 h-6 shrink-0" />
-          <span className="text-sm tracking-tight font-semibold text-foreground">OpenQuiz</span>
-        </div>
+          <img
+            src="/icon.svg"
+            alt="OpenQuiz"
+            width={24}
+            height={24}
+            className="w-6 h-6 shrink-0"
+          />
+          <span className="text-sm tracking-tight font-semibold text-foreground">
+            OpenQuiz
+          </span>
+        </Link>
       </div>
 
       {/* Command Search Bar */}
       <div className="flex-1 max-w-xl min-w-0">
-        <form onSubmit={handleSearch} className="relative hidden sm:block w-full">
-          <div className="flex items-center h-9 w-full rounded-lg bg-secondary/60 hover:bg-secondary focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/20 border border-border focus-within:border-primary px-3 transition-all gap-2.5">
-            <Search className="w-4 h-4 text-muted-foreground shrink-0" />
-            <input 
-              type="text" 
+        <form onSubmit={handleSearch} className="relative hidden sm:block w-full" role="search">
+          <div className="flex items-center h-9 w-full rounded-xl bg-secondary/60 hover:bg-secondary focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/20 border border-border focus-within:border-primary px-3 transition-colors duration-200 gap-2.5">
+            <Search className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm kiếm đề thi, môn học, ngân hàng câu hỏi..." 
+              placeholder="Tìm kiếm đề thi, môn học, ngân hàng câu hỏi..."
               aria-label="Tìm kiếm đề thi"
-              className="w-full bg-transparent text-xs sm:text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none"
+              className="w-full min-w-0 bg-transparent text-xs sm:text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none"
             />
             {searchTerm ? (
               <button
                 type="button"
                 onClick={() => setSearchTerm("")}
                 aria-label="Xóa tìm kiếm"
-                className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                className="p-0.5 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors duration-200 cursor-pointer shrink-0"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             ) : (
-              <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground bg-card border border-border rounded">
+              <kbd
+                aria-hidden="true"
+                className="hidden md:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground bg-card border border-border rounded-md shrink-0"
+              >
                 /
               </kbd>
             )}
@@ -84,12 +121,13 @@ export function Topbar({ onOpenMobile }: TopbarProps) {
 
       {/* Right Controls */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button 
-          onClick={() => router.push('/dashboard/quizzes')}
+        <button
+          type="button"
+          onClick={() => router.push("/dashboard/quizzes")}
           aria-label="Tìm kiếm đề thi"
-          className="sm:hidden p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-secondary transition-colors cursor-pointer"
+          className="sm:hidden p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-secondary transition-colors duration-200 cursor-pointer"
         >
-          <Search className="w-4 h-4" />
+          <Search className="w-4 h-4" aria-hidden="true" />
         </button>
 
         {mounted && (
@@ -97,42 +135,48 @@ export function Topbar({ onOpenMobile }: TopbarProps) {
             type="button"
             onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
             aria-label="Chuyển đổi giao diện sáng/tối"
-            title={resolvedTheme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
-            className="p-2 text-muted-foreground hover:text-foreground rounded-lg hover:bg-secondary transition-colors cursor-pointer"
+            title={
+              resolvedTheme === "dark"
+                ? "Chuyển sang giao diện sáng"
+                : "Chuyển sang giao diện tối"
+            }
+            className="p-2 text-muted-foreground hover:text-foreground rounded-xl hover:bg-secondary transition-colors duration-200 cursor-pointer"
           >
             {resolvedTheme === "dark" ? (
-              <Sun className="w-4 h-4 text-foreground" />
+              <Sun className="w-4 h-4 text-foreground" aria-hidden="true" />
             ) : (
-              <Moon className="w-4 h-4 text-foreground" />
+              <Moon className="w-4 h-4 text-foreground" aria-hidden="true" />
             )}
           </button>
         )}
 
         <NotificationDropdown />
 
-        <div className="h-4 w-px bg-border mx-1 hidden sm:block" />
+        <div className="h-4 w-px bg-border mx-1 hidden sm:block" aria-hidden="true" />
 
-        <div 
-          onClick={() => router.push('/dashboard/settings')}
-          className="flex items-center gap-2 py-1 px-1.5 rounded-lg hover:bg-secondary transition-colors cursor-pointer group"
+        <Link
+          href="/dashboard/settings"
+          className="flex items-center gap-2 py-1 px-1.5 rounded-xl hover:bg-secondary transition-colors duration-200 cursor-pointer group min-w-0"
           title="Tài khoản cá nhân"
         >
-          <div className="hidden md:flex flex-col items-end">
-            <span className="text-xs font-medium text-foreground group-hover:text-primary transition-colors leading-tight">
+          <div className="hidden md:flex flex-col items-end max-w-[140px] min-w-0">
+            <span className="text-xs font-medium text-foreground group-hover:text-primary transition-colors duration-200 leading-tight truncate w-full text-right">
               {user?.name || "Học viên"}
             </span>
-            <span className="text-[10px] text-muted-foreground leading-tight">
-              {user?.role === 'admin' ? 'Quản trị viên' : 'Học viên'}
+            <span className="text-[10px] text-muted-foreground leading-tight truncate">
+              {user?.role === "admin" ? "Quản trị viên" : "Học viên"}
             </span>
           </div>
-          <div className="relative w-7 h-7 rounded-full overflow-hidden border border-border shrink-0">
-            <img 
-              src={user?.avatar || "/images/avatar-student.jpg"} 
-              alt={user?.name || "Avatar"} 
-              className="w-full h-full object-cover" 
+          <div className="relative w-7 h-7 rounded-full overflow-hidden border border-border shrink-0 bg-secondary">
+            <img
+              src={user?.avatar || "/images/avatar-student.jpg"}
+              alt={user?.name || "Avatar"}
+              width={28}
+              height={28}
+              className="w-full h-full object-cover"
             />
           </div>
-        </div>
+        </Link>
       </div>
     </header>
   );

@@ -1,149 +1,167 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import api from "@/lib/axios";
 import { useRouter } from "next/navigation";
-import { 
-  Clock, 
-  HelpCircle, 
-  CheckCircle2, 
-  FileUp, 
-  Trash2, 
-  Users, 
+import {
+  Clock,
+  CheckCircle2,
+  FileUp,
+  Trash2,
   Search,
   Play,
-  Library,
   BookOpen,
   GraduationCap,
-  Code2,
-  Cpu,
-  BrainCircuit,
   Sparkles,
   ArrowUpDown,
   Filter,
   FileQuestion,
-  Target,
   Printer,
   Pencil,
   Share2,
   Folder,
-  Tag,
-  Flag
+  Flag,
+  X,
 } from "lucide-react";
 
-import { QuizSettingsModal } from "@/components/quiz/QuizSettingsModal";
+import { QuizSettingsModal, QuizConfig } from "@/components/quiz/QuizSettingsModal";
 import { ImportQuizModal } from "@/components/quiz/ImportQuizModal";
 import { PrintQuizModal } from "@/components/quiz/PrintQuizModal";
 import { EditQuizModal } from "@/components/quiz/EditQuizModal";
 import { useAuthStore } from "@/store/authStore";
 import { cn } from "@/lib/utils";
-import { 
-  rankQuizzesBySchedule, 
-  RecommendedQuiz, 
+import {
+  rankQuizzesBySchedule,
+  RecommendedQuiz,
   isQuizMatchingSubject,
   isQuizMatchingSearch,
-  ScheduleItem 
+  ScheduleItem,
 } from "@/lib/quizRecommendations";
 
-// Helper to determine subject theme and icons based on title/category
-function getQuizTheme(title: string, categoryName?: string) {
-  const text = (title + " " + (categoryName || "")).toLowerCase();
-  
-  if (text.includes("java") || text.includes("code") || text.includes("mã nguồn") || text.includes("web") || text.includes("lập trình") || text.includes("python")) {
-    return {
-      icon: Code2,
-      accentBg: "bg-primary/10 text-primary border-primary/20",
-      badgeColor: "bg-secondary text-foreground border-border",
-      defaultTag: "Lập trình"
-    };
+interface ManagedQuiz extends RecommendedQuiz {
+  duration_minutes: number;
+  passing_score: number;
+  visibility: "public" | "private";
+  status: "draft" | "published";
+  description?: string;
+  cover_image?: string;
+}
+
+interface CategoryItem {
+  id: number;
+  name: string;
+  quizzes_count?: number;
+}
+
+function getCoverImage(quiz: ManagedQuiz): string {
+  if (quiz.cover_image) return quiz.cover_image;
+  const text = `${quiz.title} ${quiz.category?.name || ""}`.toLowerCase();
+  if (
+    text.includes("java") ||
+    text.includes("code") ||
+    text.includes("mã nguồn") ||
+    text.includes("lập trình") ||
+    text.includes("python") ||
+    text.includes("web")
+  ) {
+    return "/images/cover-code.jpg";
   }
-  if (text.includes("mạng") || text.includes("qtm") || text.includes("đtdm") || text.includes("cloud") || text.includes("hệ thống")) {
-    return {
-      icon: Cpu,
-      accentBg: "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20",
-      badgeColor: "bg-secondary text-foreground border-border",
-      defaultTag: "Hệ thống"
-    };
+  if (
+    text.includes("mạng") ||
+    text.includes("qtm") ||
+    text.includes("đtdm") ||
+    text.includes("cloud") ||
+    text.includes("hệ thống")
+  ) {
+    return "/images/cover-network.jpg";
   }
-  if (text.includes("hỗ trợ") || text.includes("ai") || text.includes("thông minh") || text.includes("dữ liệu") || text.includes("data")) {
-    return {
-      icon: BrainCircuit,
-      accentBg: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
-      badgeColor: "bg-secondary text-foreground border-border",
-      defaultTag: "Dữ liệu & AI"
-    };
-  }
+  return "/images/cover-exam.jpg";
+}
+
+function normalizeQuiz(raw: Record<string, unknown>): ManagedQuiz {
   return {
-    icon: GraduationCap,
-    accentBg: "bg-secondary text-foreground border-border",
-    badgeColor: "bg-secondary text-foreground border-border",
-    defaultTag: "Học phần"
+    ...(raw as unknown as RecommendedQuiz),
+    duration_minutes: Number(raw.duration_minutes) || 60,
+    passing_score: Number(raw.passing_score) || 80,
+    visibility: raw.visibility === "private" ? "private" : "public",
+    status: raw.status === "draft" ? "draft" : "published",
+    description: typeof raw.description === "string" ? raw.description : undefined,
+    cover_image: typeof raw.cover_image === "string" ? raw.cover_image : undefined,
   };
 }
 
+type SortOption = "recommended" | "newest" | "questions" | "duration";
+
 export default function QuizzesPage() {
   const { user } = useAuthStore();
-  const [quizzes, setQuizzes] = useState<any[]>([]);
+  const [quizzes, setQuizzes] = useState<ManagedQuiz[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  const [selectedQuiz, setSelectedQuiz] = useState<any>(null);
-  const [printingQuiz, setPrintingQuiz] = useState<any>(null);
-  const [editingQuiz, setEditingQuiz] = useState<any>(null);
+  const [selectedQuiz, setSelectedQuiz] = useState<ManagedQuiz | null>(null);
+  const [printingQuiz, setPrintingQuiz] = useState<ManagedQuiz | null>(null);
+  const [editingQuiz, setEditingQuiz] = useState<ManagedQuiz | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
   const [copiedQuizId, setCopiedQuizId] = useState<number | null>(null);
 
-  const handleShareQuiz = (quiz: any) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://openquiz-free.vercel.app';
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [sortBy, setSortBy] = useState<SortOption>("newest");
+  const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
+  const [studentMsv, setStudentMsv] = useState<string>("");
+  const [activeSubjectFilter, setActiveSubjectFilter] = useState<string | null>(null);
+  const [allCategories, setAllCategories] = useState<CategoryItem[]>([]);
+
+  const handleShareQuiz = (quiz: ManagedQuiz) => {
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "https://openquiz-free.vercel.app";
     const url = `${origin}/play/${quiz.id}?mode=practice`;
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(url);
       setCopiedQuizId(quiz.id);
       setTimeout(() => setCopiedQuizId(null), 2500);
     }
   };
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("all");
-  const [sortBy, setSortBy] = useState<"recommended" | "newest" | "questions" | "duration">("newest");
-  const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
-  const [studentMsv, setStudentMsv] = useState<string>("");
-  const [activeSubjectFilter, setActiveSubjectFilter] = useState<string | null>(null);
 
   // 1. Khôi phục tức thì từ bộ nhớ đệm (0ms Perceived Load)
   useEffect(() => {
     try {
-      const cached = sessionStorage.getItem('openquiz_cached_quizzes');
+      const cached = sessionStorage.getItem("openquiz_cached_quizzes");
       if (cached) {
-        const parsed = JSON.parse(cached);
+        const parsed = JSON.parse(cached) as Record<string, unknown>[];
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setQuizzes(parsed);
+          setQuizzes(parsed.map(normalizeQuiz));
           setLoading(false);
         }
       }
-    } catch {}
+    } catch {
+      // Ignore corrupt cache snapshot.
+    }
   }, []);
 
   // Load schedule for personalized quiz recommendations
   useEffect(() => {
-    const msv = user?.student_id || (typeof window !== 'undefined' ? localStorage.getItem('openquiz_saved_msv') || '' : '');
+    const msv =
+      user?.student_id ||
+      (typeof window !== "undefined" ? localStorage.getItem("openquiz_saved_msv") || "" : "");
     setStudentMsv(msv);
     if (msv) {
       fetch(`/api/schedule?msv=${encodeURIComponent(msv)}`)
-        .then(r => r.json())
-        .then(res => {
+        .then((r) => r.json())
+        .then((res) => {
           if (res.success && res.data?.schedules?.length > 0) {
-            setSchedules(res.data.schedules);
+            setSchedules(res.data.schedules as ScheduleItem[]);
             setSortBy("recommended");
           }
         })
-        .catch(err => console.warn("Lỗi tải lịch thi trong trang đề thi", err));
+        .catch((err) => console.warn("Lỗi tải lịch thi trong trang đề thi", err));
     }
   }, [user?.student_id]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const q = params.get('search') || '';
+    const q = params.get("search") || "";
     if (q) {
       setSearch(q);
       setDebouncedSearch(q);
@@ -157,48 +175,53 @@ export default function QuizzesPage() {
     return () => clearTimeout(handler);
   }, [search]);
 
-  const fetchQuizzes = async () => {
-    // Chỉ bật skeleton nếu chưa có cache
-    const hasCached = !!sessionStorage.getItem('openquiz_cached_quizzes');
+  const fetchQuizzes = useCallback(async () => {
+    const hasCached =
+      typeof window !== "undefined" && !!sessionStorage.getItem("openquiz_cached_quizzes");
     if (!hasCached) {
       setLoading(true);
     }
     try {
       // shortcut: client-side smart acronym search covers the 50 cached public quizzes; switch to server-side search if total exceeds 50
-      const { data } = await api.get('/quizzes');
+      const { data } = await api.get("/quizzes");
       if (data.success) {
-        const quizzesList = Array.isArray(data.data) ? data.data : data.data.data;
-        setQuizzes(quizzesList || []);
+        const rawList = Array.isArray(data.data) ? data.data : data.data?.data;
+        const normalized = Array.isArray(rawList)
+          ? (rawList as Record<string, unknown>[]).map(normalizeQuiz)
+          : [];
+        setQuizzes(normalized);
         try {
-          sessionStorage.setItem('openquiz_cached_quizzes', JSON.stringify(quizzesList || []));
-        } catch {}
+          sessionStorage.setItem("openquiz_cached_quizzes", JSON.stringify(rawList || []));
+        } catch {
+          // Ignore storage quota errors.
+        }
       }
     } catch (error) {
       console.error("Lỗi tải danh sách đề thi", error);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchQuizzes();
-  }, []);
-
-  const [allCategories, setAllCategories] = useState<{ id: number; name: string; quizzes_count?: number }[]>([]);
+  }, [fetchQuizzes]);
 
   useEffect(() => {
-    api.get("/categories")
+    api
+      .get("/categories")
       .then(({ data }) => {
         if (data?.success && Array.isArray(data.data)) {
-          setAllCategories(data.data);
+          setAllCategories(data.data as CategoryItem[]);
         } else if (Array.isArray(data)) {
-          setAllCategories(data);
+          setAllCategories(data as CategoryItem[]);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        // Ignore category fetch error; fall back to quiz categories.
+      });
   }, []);
 
-  // Tổng hợp danh sách danh mục từ backend và các đề đã tải
   const categoryOptions = useMemo(() => {
     const map = new Map<string, { id?: number; name: string; count: number }>();
     allCategories.forEach((c) => {
@@ -222,7 +245,6 @@ export default function QuizzesPage() {
     return quizzes.filter((q) => !q.category || !q.category.name).length;
   }, [quizzes]);
 
-  // Filter and sort quizzes on frontend
   const processedQuizzes = useMemo(() => {
     let result = [...quizzes];
 
@@ -244,34 +266,32 @@ export default function QuizzesPage() {
       result = result.filter((q) => isQuizMatchingSearch(q, debouncedSearch));
     }
 
-    // Annotate quizzes with recommendation priorities based on exam schedule
-    const annotated = rankQuizzesBySchedule(result, schedules);
+    const annotated = rankQuizzesBySchedule(result, schedules) as ManagedQuiz[];
 
     if (sortBy === "recommended") {
-      return annotated; // Already sorted by recommendPriority desc, then id desc
+      return annotated;
     } else if (sortBy === "questions") {
       return [...annotated].sort((a, b) => (b.total_questions || 0) - (a.total_questions || 0));
     } else if (sortBy === "duration") {
       return [...annotated].sort((a, b) => (b.duration_minutes || 0) - (a.duration_minutes || 0));
     } else {
-      // Default newest by id
       return [...annotated].sort((a, b) => b.id - a.id);
     }
   }, [quizzes, selectedCategory, activeSubjectFilter, debouncedSearch, sortBy, schedules]);
 
-  const handleStartQuiz = (config: any) => {
+  const handleStartQuiz = (config: QuizConfig) => {
     if (!selectedQuiz) return;
     const query = new URLSearchParams({
       mode: config.examMode,
-      shuffleQ: config.shuffleQuestions ? '1' : '0',
-      shuffleO: config.shuffleOptions ? '1' : '0',
+      shuffleQ: config.shuffleQuestions ? "1" : "0",
+      shuffleO: config.shuffleOptions ? "1" : "0",
       delay: config.autoNextDelay,
-      unlimited: config.unlimitedTime ? '1' : '0',
-      fresh: '1',
-      limit: config.questionLimit ? String(config.questionLimit) : '0',
-      theme: config.theme || 'modern'
+      unlimited: config.unlimitedTime ? "1" : "0",
+      fresh: "1",
+      limit: config.questionLimit ? String(config.questionLimit) : "0",
+      theme: config.theme || "modern",
     }).toString();
-    
+
     router.push(`/play/${selectedQuiz.id}?${query}`);
     setSelectedQuiz(null);
   };
@@ -291,68 +311,91 @@ export default function QuizzesPage() {
     }
   };
 
+  const hasActiveFilters =
+    search.trim() !== "" || selectedCategory !== "all" || activeSubjectFilter !== null;
+
+  const clearAllFilters = () => {
+    setSearch("");
+    setDebouncedSearch("");
+    setSelectedCategory("all");
+    setActiveSubjectFilter(null);
+  };
+
   return (
-    <div className="space-y-7 animate-in fade-in duration-500 pb-12">
-      
-      {/* Header Area */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-border">
-        <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
-            <BookOpen className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                Danh sách đề thi
-              </h1>
-              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-medium bg-secondary text-muted-foreground border border-border tabular-nums">
-                {quizzes.length} bộ đề
+    <div className="space-y-5 pb-12">
+      {/* 1. Command Header */}
+      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-1">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-1.5">
+            <span className="text-[11px] font-mono font-semibold uppercase tracking-widest text-primary">
+              Kho đề công khai
+            </span>
+            <span className="text-border" aria-hidden="true">
+              •
+            </span>
+            <span className="text-xs font-mono font-medium tabular-nums px-2 py-0.5 rounded-md bg-secondary text-secondary-foreground border border-border whitespace-nowrap">
+              {quizzes.length} bộ đề
+            </span>
+            {hasActiveFilters && (
+              <span className="text-xs font-mono font-medium tabular-nums px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 whitespace-nowrap">
+                {processedQuizzes.length} kết quả
               </span>
-            </div>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              Khám phá, tra cứu và luyện tập với toàn bộ kho đề thi trắc nghiệm công khai.
-            </p>
+            )}
           </div>
+          <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-foreground">
+            Danh sách đề thi
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Khám phá, tìm kiếm thông minh và luyện tập với toàn bộ kho đề thi trắc nghiệm.
+          </p>
         </div>
 
-        <button 
+        <button
+          type="button"
           onClick={() => setShowImportModal(true)}
-          className="flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm transition-colors shadow-2xs shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs sm:text-sm transition-colors duration-200 shrink-0 cursor-pointer whitespace-nowrap self-start md:self-auto"
         >
-          <FileUp className="w-4 h-4" /> 
+          <FileUp className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Import đề thi</span>
         </button>
-      </div>
+      </header>
 
-      {/* Filter and Search Controls Toolbar */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          {/* Search Box */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-            <input 
+      {/* 2. Unified Filter Toolbar Card */}
+      <section
+        aria-label="Bộ lọc và tìm kiếm đề thi"
+        className="rounded-2xl bg-card border border-border p-3.5 sm:p-4 space-y-3"
+      >
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+          {/* Search Input */}
+          <div className="relative flex-1 min-w-0 sm:max-w-md">
+            <Search
+              className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              aria-label="Tìm kiếm theo tên đề thi"
-              placeholder="Tìm kiếm theo tên đề thi, từ khóa..."
-              className="w-full bg-card border border-border/80 rounded-xl pl-10 pr-9 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs"
+              aria-label="Tìm kiếm theo tên đề thi hoặc từ viết tắt"
+              placeholder="Tìm theo tên đề, môn học hoặc từ viết tắt (vd: QTM, CSDL)..."
+              className="w-full h-9 bg-background border border-border rounded-xl pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-colors duration-200"
             />
             {search && (
-              <button 
+              <button
+                type="button"
                 onClick={() => setSearch("")}
                 aria-label="Xóa từ khóa tìm kiếm"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-xs p-1 rounded-full hover:bg-muted"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
               >
-                ✕
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
-            {/* Category Dropdown Filter */}
-            <div className="flex items-center gap-1.5 bg-card border border-border/80 rounded-xl px-2.5 py-1.5 text-xs text-muted-foreground shrink-0 shadow-xs">
-              <Folder className="w-3.5 h-3.5 text-primary shrink-0" />
+          {/* Dropdown Controls */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            <div className="inline-flex items-center gap-1.5 h-9 bg-background border border-border rounded-xl px-2.5 text-xs text-muted-foreground min-w-0">
+              <Folder className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
@@ -362,7 +405,7 @@ export default function QuizzesPage() {
                 <option value="all">Tất cả danh mục ({quizzes.length})</option>
                 {categoryOptions.map((cat) => (
                   <option key={cat.name} value={cat.name}>
-                    {cat.name} {cat.count ? `(${cat.count})` : ''}
+                    {cat.name} {cat.count ? `(${cat.count})` : ""}
                   </option>
                 ))}
                 {unclassifiedCount > 0 && (
@@ -371,18 +414,15 @@ export default function QuizzesPage() {
               </select>
             </div>
 
-            {/* Sort Dropdown */}
-            <div className="flex items-center gap-1.5 bg-card border border-border/80 rounded-xl px-2.5 py-1.5 text-xs text-muted-foreground shrink-0 shadow-xs">
-              <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <div className="inline-flex items-center gap-1.5 h-9 bg-background border border-border rounded-xl px-2.5 text-xs text-muted-foreground shrink-0">
+              <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
                 className="bg-transparent text-foreground font-medium focus:outline-none cursor-pointer pr-1"
                 aria-label="Sắp xếp danh sách đề thi"
               >
-                {schedules.length > 0 && (
-                  <option value="recommended">Theo lịch thi</option>
-                )}
+                {schedules.length > 0 && <option value="recommended">Theo lịch thi</option>}
                 <option value="newest">Mới nhất</option>
                 <option value="questions">Nhiều câu nhất</option>
                 <option value="duration">Thời lượng dài</option>
@@ -391,23 +431,36 @@ export default function QuizzesPage() {
           </div>
         </div>
 
-        {/* Horizontal Category Filter Pills (Always visible for quick 1-click filtering) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto py-1 scrollbar-none">
-          <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1 shrink-0 mr-0.5">
-            <Filter className="w-3.5 h-3.5 text-primary" />
+        {/* Category Quick Pills */}
+        <div
+          className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-border/70"
+          role="group"
+          aria-label="Lọc nhanh theo danh mục"
+        >
+          <span className="text-[11px] font-semibold text-muted-foreground inline-flex items-center gap-1 shrink-0 mr-1 whitespace-nowrap">
+            <Filter className="w-3 h-3 text-primary shrink-0" aria-hidden="true" />
             <span>Danh mục:</span>
           </span>
           <button
+            type="button"
+            aria-pressed={selectedCategory === "all"}
             onClick={() => setSelectedCategory("all")}
             className={cn(
-              "px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap flex items-center gap-1.5",
+              "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors duration-200 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer border",
               selectedCategory === "all"
-                ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground"
+                ? "bg-primary text-primary-foreground border-primary font-semibold"
+                : "bg-secondary/70 hover:bg-secondary text-muted-foreground hover:text-foreground border-border/70"
             )}
           >
             <span>Tất cả</span>
-            <span className="text-[10px] opacity-80 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-white/15">
+            <span
+              className={cn(
+                "text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-md",
+                selectedCategory === "all"
+                  ? "bg-primary-foreground/20 text-primary-foreground"
+                  : "bg-background/80 text-muted-foreground"
+              )}
+            >
               {quizzes.length}
             </span>
           </button>
@@ -416,17 +469,26 @@ export default function QuizzesPage() {
             return (
               <button
                 key={cat.name}
+                type="button"
+                aria-pressed={isSelected}
                 onClick={() => setSelectedCategory(cat.name)}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap flex items-center gap-1.5",
+                  "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors duration-200 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer border",
                   isSelected
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground"
+                    ? "bg-primary text-primary-foreground border-primary font-semibold"
+                    : "bg-secondary/70 hover:bg-secondary text-muted-foreground hover:text-foreground border-border/70"
                 )}
               >
-                <span>{cat.name}</span>
+                <span className="truncate max-w-[160px]">{cat.name}</span>
                 {cat.count > 0 && (
-                  <span className="text-[10px] opacity-80 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-white/15">
+                  <span
+                    className={cn(
+                      "text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-md",
+                      isSelected
+                        ? "bg-primary-foreground/20 text-primary-foreground"
+                        : "bg-background/80 text-muted-foreground"
+                    )}
+                  >
                     {cat.count}
                   </span>
                 )}
@@ -435,380 +497,428 @@ export default function QuizzesPage() {
           })}
           {unclassifiedCount > 0 && (
             <button
+              type="button"
+              aria-pressed={selectedCategory === "unclassified"}
               onClick={() => setSelectedCategory("unclassified")}
               className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap flex items-center gap-1.5",
+                "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors duration-200 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer border",
                 selectedCategory === "unclassified"
-                  ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                  : "bg-muted/70 hover:bg-muted text-muted-foreground hover:text-foreground"
+                  ? "bg-primary text-primary-foreground border-primary font-semibold"
+                  : "bg-secondary/70 hover:bg-secondary text-muted-foreground hover:text-foreground border-border/70"
               )}
             >
               <span>Chưa phân loại</span>
-              <span className="text-[10px] opacity-80 px-1.5 py-0.5 rounded-full bg-black/15 dark:bg-white/15">
+              <span
+                className={cn(
+                  "text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-md",
+                  selectedCategory === "unclassified"
+                    ? "bg-primary-foreground/20 text-primary-foreground"
+                    : "bg-background/80 text-muted-foreground"
+                )}
+              >
                 {unclassifiedCount}
               </span>
             </button>
           )}
         </div>
-      </div>
 
-      {/* Student Exam Subject Quick-Filter Chips */}
-      {schedules.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto py-1.5 scrollbar-none">
-          <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 shrink-0">
-            <GraduationCap className="w-4 h-4 text-blue-500" />
-            <span>Môn thi sắp tới:</span>
-          </span>
-          {schedules.map((s) => (
-            <button
-              key={s.subject}
-              onClick={() => {
-                if (activeSubjectFilter === s.subject) {
-                  setActiveSubjectFilter(null);
-                } else {
-                  setActiveSubjectFilter(s.subject);
-                }
-              }}
-              className={cn(
-                "px-2.5 py-1 rounded-lg text-xs font-medium transition-all whitespace-nowrap flex items-center gap-1.5",
-                activeSubjectFilter === s.subject
-                  ? "bg-amber-500 text-white font-bold shadow-xs"
-                  : "bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20"
-              )}
-              title={`Lọc đề thi môn ${s.subject}`}
-            >
-              <span>{s.subject}</span>
-              {s.status === 'today' ? (
-                <span className="text-[10px] bg-rose-500 text-white px-1 py-0.5 rounded font-bold">Hôm nay</span>
-              ) : s.countdownText ? (
-                <span className="text-[10px] opacity-75 font-normal">({s.countdownText})</span>
-              ) : null}
-            </button>
-          ))}
-          {activeSubjectFilter && (
-            <button
-              onClick={() => setActiveSubjectFilter(null)}
-              className="text-xs text-muted-foreground hover:text-foreground underline whitespace-nowrap px-1"
-            >
-              Bỏ lọc môn
-            </button>
-          )}
-        </div>
-      )}
+        {/* Student Exam Subject Quick-Filter Chips */}
+        {schedules.length > 0 && (
+          <div
+            className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-border/70"
+            role="group"
+            aria-label="Lọc nhanh theo môn thi sắp tới"
+          >
+            <span className="text-[11px] font-semibold text-muted-foreground inline-flex items-center gap-1 shrink-0 mr-1 whitespace-nowrap">
+              <GraduationCap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+              <span>Môn thi sắp tới:</span>
+            </span>
+            {schedules.map((s) => {
+              const isActive = activeSubjectFilter === s.subject;
+              return (
+                <button
+                  key={s.subject}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setActiveSubjectFilter(isActive ? null : s.subject)}
+                  className={cn(
+                    "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors duration-200 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer border",
+                    isActive
+                      ? "bg-amber-600 text-white border-amber-600 font-semibold"
+                      : "bg-amber-500/10 hover:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/25"
+                  )}
+                  title={`Lọc đề thi môn ${s.subject}`}
+                >
+                  <span className="truncate max-w-[200px]">{s.subject}</span>
+                  {s.status === "today" ? (
+                    <span className="text-[10px] bg-rose-600 text-white px-1.5 py-0.5 rounded-md font-mono font-bold whitespace-nowrap">
+                      Hôm nay
+                    </span>
+                  ) : s.countdownText ? (
+                    <span className="text-[10px] font-mono opacity-85 whitespace-nowrap">
+                      ({s.countdownText})
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+            {activeSubjectFilter && (
+              <button
+                type="button"
+                onClick={() => setActiveSubjectFilter(null)}
+                className="text-xs font-medium text-muted-foreground hover:text-foreground underline whitespace-nowrap px-1.5 cursor-pointer"
+              >
+                Bỏ lọc môn
+              </button>
+            )}
+          </div>
+        )}
+      </section>
 
-      {/* MSV Prompt Banner if not provided */}
+      {/* 3. MSV Prompt Banner */}
       {!studentMsv && (
-        <div className="bg-secondary/50 border border-border/80 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-sm">
+        <section
+          aria-label="Gợi ý đồng bộ lịch thi"
+          className="rounded-2xl bg-card border border-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div
+              className="w-10 h-10 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
               <GraduationCap className="w-5 h-5" />
             </div>
-            <div>
-              <p className="text-xs sm:text-sm font-bold text-foreground">
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-foreground">
                 Cá nhân hóa theo lịch thi của bạn
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Nhập Mã sinh viên HUBT để hệ thống tự động ưu tiên các đề thi đúng môn theo lịch thi học kỳ của bạn lên đầu.
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Nhập Mã sinh viên HUBT để hệ thống tự động ưu tiên các đề thi đúng môn sắp thi lên đầu danh sách.
               </p>
             </div>
           </div>
           <button
-            onClick={() => router.push('/dashboard/settings')}
-            className="px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shrink-0 self-start sm:self-auto transition-colors shadow-2xs"
+            type="button"
+            onClick={() => router.push("/dashboard/settings")}
+            className="h-9 px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shrink-0 self-start sm:self-auto transition-colors duration-200 cursor-pointer whitespace-nowrap"
           >
-            Cài đặt MSV ngay
+            Cài đặt MSV
           </button>
-        </div>
+        </section>
       )}
 
-      {/* Quizzes Grid / Loading / Empty States */}
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[1, 2, 3, 4, 5, 6].map(i => (
-            <div key={i} className="animate-pulse flex flex-col bg-card rounded-2xl overflow-hidden border border-border h-[220px]">
-              <div className="h-1.5 bg-muted w-full" />
-              <div className="p-6 flex-1 flex flex-col gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-muted" />
-                  <div className="h-5 bg-muted rounded-md flex-1" />
-                </div>
-                <div className="h-4 bg-muted rounded-md w-full" />
-                <div className="h-4 bg-muted rounded-md w-2/3" />
-                <div className="mt-auto flex justify-between items-center">
-                  <div className="h-6 bg-muted rounded-md w-24" />
-                  <div className="h-8 bg-muted rounded-xl w-24" />
+      {/* 4. Quizzes Grid / Loading / Empty States */}
+      <section aria-label="Kết quả danh sách đề thi" aria-busy={loading}>
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div
+                key={i}
+                className="animate-pulse flex flex-col bg-card rounded-2xl overflow-hidden border border-border"
+              >
+                <div className="h-32 bg-muted w-full" />
+                <div className="p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="h-5 w-24 bg-muted rounded-lg" />
+                    <div className="h-4 w-14 bg-muted rounded-md" />
+                  </div>
+                  <div className="h-5 bg-muted rounded-md w-4/5" />
+                  <div className="h-4 bg-muted rounded-md w-full" />
+                  <div className="h-4 bg-muted rounded-md w-2/3" />
+                  <div className="pt-3 border-t border-border/60 flex justify-between items-center">
+                    <div className="h-6 bg-muted rounded-full w-24" />
+                    <div className="h-8 bg-muted rounded-xl w-24" />
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
-      ) : processedQuizzes.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 px-4 text-center bg-card/50 rounded-2xl border border-dashed border-border/80">
-          <div className="w-16 h-16 bg-primary/10 border border-primary/20 rounded-2xl flex items-center justify-center mb-5 text-primary">
-            <BookOpen className="w-8 h-8" />
+            ))}
           </div>
-          <h3 className="text-xl font-bold text-foreground mb-2">
-            {search ? "Không tìm thấy đề thi phù hợp" : "Chưa có đề thi nào"}
-          </h3>
-          <p className="text-sm text-muted-foreground max-w-sm mb-6">
-            {search 
-              ? `Không có kết quả nào cho "${search}". Hãy thử tìm kiếm từ khóa khác.`
-              : "Bạn chưa có bộ đề thi nào. Hãy tải lên file Word (.docx) hoặc dán văn bản để bắt đầu ôn thi."}
-          </p>
-          {search ? (
-            <button 
-              onClick={() => setSearch("")}
-              className="px-4 py-2 bg-secondary hover:bg-secondary/80 text-secondary-foreground rounded-xl text-sm font-medium transition-colors"
+        ) : processedQuizzes.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-16 px-4 text-center bg-card rounded-2xl border border-dashed border-border">
+            <div
+              className="w-12 h-12 bg-primary/10 border border-primary/20 rounded-xl flex items-center justify-center mb-4 text-primary"
+              aria-hidden="true"
             >
-              Xóa bộ lọc tìm kiếm
-            </button>
-          ) : (
-            <button 
-              onClick={() => setShowImportModal(true)}
-              className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground px-5 py-2.5 rounded-lg font-semibold text-sm transition-colors shadow-2xs"
-            >
-              <FileUp className="w-4 h-4" />
-              <span>Tạo đề thi đầu tiên</span>
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {processedQuizzes.map((quiz) => {
-            const theme = getQuizTheme(quiz.title, quiz.category?.name);
-            const coverImg = quiz.cover_image || (
-              (quiz.title + " " + (quiz.category?.name || "")).toLowerCase().includes("java") ||
-              (quiz.title + " " + (quiz.category?.name || "")).toLowerCase().includes("code") ||
-              (quiz.title + " " + (quiz.category?.name || "")).toLowerCase().includes("mã nguồn")
-                ? "/images/cover-code.jpg"
-                : (quiz.title + " " + (quiz.category?.name || "")).toLowerCase().includes("mạng") ||
-                  (quiz.title + " " + (quiz.category?.name || "")).toLowerCase().includes("qtm") ||
-                  (quiz.title + " " + (quiz.category?.name || "")).toLowerCase().includes("đtdm")
-                ? "/images/cover-network.jpg"
-                : "/images/cover-exam.jpg"
-            );
-
-            const isOwner = Boolean(user?.id && (quiz.user_id === user.id || quiz.author?.id === user.id));
-            const canManage = user?.role === 'admin' || isOwner;
-
-            return (
-              <div 
-                key={quiz.id} 
-                onClick={() => setSelectedQuiz(quiz)}
-                className="group relative flex flex-col bg-card rounded-xl border border-border hover:border-primary/40 hover:shadow-md transition-all duration-200 overflow-hidden cursor-pointer"
+              <BookOpen className="w-6 h-6" />
+            </div>
+            <h2 className="text-lg font-bold text-foreground mb-1.5">
+              {hasActiveFilters ? "Không tìm thấy đề thi phù hợp" : "Chưa có đề thi nào"}
+            </h2>
+            <p className="text-sm text-muted-foreground max-w-sm mb-5">
+              {search
+                ? `Không có kết quả nào cho "${search}". Hãy thử từ khóa hoặc từ viết tắt khác.`
+                : hasActiveFilters
+                ? "Không có đề thi nào khớp với bộ lọc hiện tại. Hãy thử bỏ lọc để xem toàn bộ kho đề."
+                : "Bạn chưa có bộ đề thi nào. Hãy tải lên file Word (.docx) hoặc dán văn bản để bắt đầu ôn thi."}
+            </p>
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="h-9 px-4 bg-secondary hover:bg-secondary/80 text-secondary-foreground border border-border rounded-xl text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer"
               >
-                {/* TOP: Clean Cover Image */}
-                <div className="h-32 w-full relative overflow-hidden bg-muted border-b border-border/60">
-                  <img 
-                    src={coverImg} 
-                    alt={quiz.title} 
-                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/15 pointer-events-none" />
+                Xóa tất cả bộ lọc
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowImportModal(true)}
+                className="inline-flex items-center gap-2 h-9 px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-semibold text-xs sm:text-sm transition-colors duration-200 cursor-pointer"
+              >
+                <FileUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Tạo đề thi đầu tiên</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            {processedQuizzes.map((quiz) => {
+              const coverImg = getCoverImage(quiz);
+              const isOwner = Boolean(
+                user?.id && (quiz.user_id === user.id || quiz.author?.id === user.id)
+              );
+              const canManage = user?.role === "admin" || isOwner;
 
-                  {/* Single contextual highlight if matched with exam schedule */}
-                  {quiz.isRecommended && quiz.matchedSubject && (
-                    <div className="absolute top-2.5 left-2.5">
-                      <span className="px-2 py-0.5 text-[11px] font-semibold text-white bg-amber-600/95 backdrop-blur-xs rounded-md shadow-2xs flex items-center gap-1">
-                        <Sparkles className="w-3 h-3 fill-current" />
-                        <span>Trùng môn: {quiz.matchedSubject.subject}</span>
-                      </span>
-                    </div>
+              return (
+                <article
+                  key={quiz.id}
+                  className={cn(
+                    "group relative flex flex-col bg-card rounded-2xl border transition-colors duration-200 overflow-hidden",
+                    quiz.isRecommended
+                      ? "border-amber-500/40 hover:border-amber-500/70"
+                      : "border-border hover:border-primary/40"
                   )}
-
-                  {/* Action buttons (Top Right) - Only admin or owner can edit/delete */}
-                  {canManage && (
-                    <div className="absolute top-2.5 right-2.5 flex items-center gap-1 opacity-90 sm:opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button
-                        onClick={(e) => { e.stopPropagation(); setEditingQuiz(quiz); }}
-                        className="p-1.5 bg-card/90 hover:bg-primary text-foreground hover:text-primary-foreground border border-border/60 backdrop-blur-xs rounded-lg transition-colors shadow-xs cursor-pointer"
-                        aria-label={`Chỉnh sửa đề thi ${quiz.title}`}
-                        title="Chỉnh sửa câu hỏi & thông tin"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button 
-                        onClick={(e) => handleDeleteQuiz(e, quiz.id, quiz.title)}
-                        className="p-1.5 bg-card/90 hover:bg-destructive text-foreground hover:text-destructive-foreground border border-border/60 backdrop-blur-xs rounded-lg transition-colors shadow-xs cursor-pointer"
-                        aria-label={`Xóa đề thi ${quiz.title}`}
-                        title={user?.role === 'admin' ? "Quản trị viên xóa đề thi" : "Xóa đề thi của bạn"}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Card Body */}
-                <div className="p-4 flex-1 flex flex-col justify-between">
-                  <div>
-                    {/* Category & Ownership Row */}
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      {canManage && !quiz.category?.name ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingQuiz(quiz);
-                          }}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/15 transition-colors cursor-pointer"
-                          title="Bộ đề này chưa có danh mục. Bấm vào đây để chọn danh mục ngay!"
-                        >
-                          <Folder className="w-3 h-3" />
-                          <span>+ Chọn danh mục</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (quiz.category?.name) {
-                              setSelectedCategory(quiz.category.name);
-                            } else {
-                              setSelectedCategory("unclassified");
-                            }
-                          }}
-                          className={cn(
-                            "inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border transition-colors cursor-pointer",
-                            quiz.category?.name 
-                              ? "bg-primary/10 text-primary border-primary/20 hover:bg-primary/15" 
-                              : "bg-secondary text-muted-foreground border-border hover:bg-secondary/80"
-                          )}
-                          title={`Lọc danh mục: ${quiz.category?.name || "Chưa phân loại"}`}
-                        >
-                          <Folder className="w-3 h-3" />
-                          <span className="truncate max-w-[160px]">{quiz.category?.name || "Chưa phân loại"}</span>
-                        </button>
-                      )}
-
-                      {isOwner && (
-                        <span className="px-2 py-0.5 text-[10px] font-mono font-medium text-muted-foreground bg-secondary border border-border rounded-md shrink-0">
-                          Của bạn
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 
-                      className="text-[15px] font-semibold text-foreground group-hover:text-primary transition-colors line-clamp-1 mb-1 tracking-tight" 
-                      title={quiz.title}
+                >
+                  {/* Cover Area + Top Right Management Actions */}
+                  <div className="relative h-32 w-full bg-muted border-b border-border/70 shrink-0 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedQuiz(quiz)}
+                      aria-label={`Mở cài đặt luyện tập đề thi ${quiz.title}`}
+                      className="block w-full h-full cursor-pointer text-left"
                     >
-                      {quiz.title}
-                    </h3>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={coverImg}
+                        alt=""
+                        width={480}
+                        height={128}
+                        className="w-full h-full object-cover"
+                      />
+                      <span
+                        className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/15 pointer-events-none"
+                        aria-hidden="true"
+                      />
+                    </button>
 
-                    {/* Matched exam highlight note */}
                     {quiz.isRecommended && quiz.matchedSubject && (
-                      <div className="mb-1.5 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400 font-medium">
-                        <span>Lịch thi: {quiz.matchedSubject.date} ({quiz.matchedSubject.time})</span>
-                        {quiz.matchedSubject.countdownText && (
-                          <span className="px-1.5 py-0.5 bg-amber-500/10 border border-amber-500/20 rounded text-[10px] font-semibold">
-                            {quiz.matchedSubject.countdownText}
-                          </span>
-                        )}
+                      <div className="absolute top-2.5 left-2.5 max-w-[calc(100%-5.5rem)] pointer-events-none">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-white bg-amber-700/95 rounded-lg whitespace-nowrap max-w-full">
+                          <Sparkles className="w-3 h-3 fill-current shrink-0" aria-hidden="true" />
+                          <span className="truncate">Trùng môn: {quiz.matchedSubject.subject}</span>
+                        </span>
                       </div>
                     )}
 
-                    <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed mb-3">
-                      {quiz.description || "Bộ đề thi trắc nghiệm phục vụ luyện tập và củng cố kiến thức học phần."}
-                    </p>
-
-                    {/* Clean Metadata Strip */}
-                    <div className="flex items-center gap-3 text-[11px] font-mono text-muted-foreground tabular-nums mb-3.5">
-                      <span className="inline-flex items-center gap-1">
-                        <FileQuestion className="w-3.5 h-3.5 text-primary/80" />
-                        {quiz.total_questions || 0} câu
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                        {quiz.duration_minutes || 60}p
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium ml-auto">
-                        Đạt {quiz.passing_score ? `${quiz.passing_score}%` : '80%'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Card Footer: Author with Avatar & CTA */}
-                  <div className="flex items-center justify-between pt-3 border-t border-border/50 mt-auto">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <img 
-                        src={quiz.author?.avatar || "/images/avatar-student.jpg"} 
-                        alt="Avatar" 
-                        className="w-6 h-6 rounded-full object-cover border border-border shrink-0" 
-                      />
-                      <span className="text-xs text-muted-foreground truncate max-w-[110px]">
-                        {quiz.author?.name || "OpenQuiz"}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      {canManage && (
+                    {canManage && (
+                      <div className="absolute top-2.5 right-2.5 flex items-center gap-1">
                         <button
-                          title="Chỉnh sửa câu hỏi trong đề thi"
-                          className="p-1.5 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-lg transition-colors"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingQuiz(quiz);
-                          }}
+                          type="button"
+                          onClick={() => setEditingQuiz(quiz)}
+                          className="p-1.5 bg-card/95 hover:bg-primary text-foreground hover:text-primary-foreground border border-border rounded-lg transition-colors duration-200 cursor-pointer"
+                          aria-label={`Chỉnh sửa đề thi ${quiz.title}`}
+                          title="Chỉnh sửa câu hỏi & thông tin"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
-                      )}
-                      <button 
-                        title="Xem & In đề thi ra giấy"
-                        className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPrintingQuiz(quiz);
-                        }}
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteQuiz(e, quiz.id, quiz.title)}
+                          className="p-1.5 bg-card/95 hover:bg-destructive text-foreground hover:text-destructive-foreground border border-border rounded-lg transition-colors duration-200 cursor-pointer"
+                          aria-label={`Xóa đề thi ${quiz.title}`}
+                          title={user?.role === "admin" ? "Quản trị viên xóa đề thi" : "Xóa đề thi của bạn"}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
-                      <button 
-                        title="Sao chép link làm bài gửi bạn bè"
-                        className="p-1.5 text-muted-foreground hover:text-primary hover:bg-muted rounded-lg transition-colors"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleShareQuiz(quiz);
-                        }}
-                      >
-                        {copiedQuizId === quiz.id ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                  {/* Card Body */}
+                  <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                    <div className="min-w-0">
+                      {/* Category & Ownership Row */}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+                        {canManage && !quiz.category?.name ? (
+                          <button
+                            type="button"
+                            onClick={() => setEditingQuiz(quiz)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium border border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15 transition-colors duration-200 cursor-pointer whitespace-nowrap"
+                            title="Bộ đề này chưa có danh mục. Bấm để chọn danh mục ngay."
+                          >
+                            <Folder className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span>+ Chọn danh mục</span>
+                          </button>
                         ) : (
-                          <Share2 className="w-3.5 h-3.5" />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedCategory(
+                                quiz.category?.name ? quiz.category.name : "unclassified"
+                              )
+                            }
+                            className={cn(
+                              "inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium border transition-colors duration-200 cursor-pointer whitespace-nowrap max-w-[180px]",
+                              quiz.category?.name
+                                ? "bg-primary/10 text-primary border-primary/20 hover:bg-primary/15"
+                                : "bg-secondary text-muted-foreground border-border hover:text-foreground"
+                            )}
+                            title={`Lọc danh mục: ${quiz.category?.name || "Chưa phân loại"}`}
+                          >
+                            <Folder className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            <span className="truncate">
+                              {quiz.category?.name || "Chưa phân loại"}
+                            </span>
+                          </button>
                         )}
-                      </button>
 
-                      <a 
-                        href={`mailto:contact.openquiz@gmail.com?subject=${encodeURIComponent(`[Báo cáo vi phạm] Đề thi #${quiz.id} - ${quiz.title}`)}&body=${encodeURIComponent(`Kính gửi BQT OpenQuiz,\n\nTôi muốn báo cáo đề thi sau vì lý do vi phạm bản quyền / nội dung:\n- Tên đề: ${quiz.title}\n- ID: ${quiz.id}\n- Lý do chi tiết: \n\nXin cảm ơn!`)}`}
-                        title="Báo cáo vi phạm bản quyền hoặc nội dung không phù hợp"
-                        className="p-1.5 text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10 rounded-lg transition-colors"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Flag className="w-3.5 h-3.5" />
-                      </a>
+                        {isOwner && (
+                          <span className="px-2 py-0.5 text-[10px] font-mono font-medium text-secondary-foreground bg-secondary border border-border rounded-md shrink-0 whitespace-nowrap">
+                            Của bạn
+                          </span>
+                        )}
+                      </div>
 
-                      <button 
-                        className="flex items-center gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground px-3 py-1.5 rounded-lg text-xs font-semibold shadow-2xs transition-colors group/btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedQuiz(quiz);
-                        }}
-                      >
-                        <span>Luyện tập</span>
-                        <Play className="w-3 h-3 fill-current transition-transform group-hover/btn:translate-x-0.5" />
-                      </button>
+                      <h3 className="text-[15px] font-semibold tracking-tight leading-snug mb-1">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedQuiz(quiz)}
+                          title={quiz.title}
+                          className="text-left text-foreground group-hover:text-primary transition-colors duration-200 line-clamp-1 w-full cursor-pointer"
+                        >
+                          {quiz.title}
+                        </button>
+                      </h3>
+
+                      {quiz.isRecommended && quiz.matchedSubject && (
+                        <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs text-amber-800 dark:text-amber-300 font-medium">
+                          <span className="font-mono tabular-nums whitespace-nowrap">
+                            Lịch thi: {quiz.matchedSubject.date} ({quiz.matchedSubject.time})
+                          </span>
+                          {quiz.matchedSubject.countdownText && (
+                            <span className="px-1.5 py-0.5 bg-amber-500/10 border border-amber-500/25 rounded-md text-[10px] font-mono font-semibold whitespace-nowrap">
+                              {quiz.matchedSubject.countdownText}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed mb-3">
+                        {quiz.description ||
+                          "Bộ đề thi trắc nghiệm phục vụ luyện tập và củng cố kiến thức học phần."}
+                      </p>
+
+                      {/* Metadata Strip */}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono tabular-nums text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          <FileQuestion className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                          <span>{quiz.total_questions || 0} câu</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{quiz.duration_minutes || 60}p</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-medium ml-auto whitespace-nowrap">
+                          Đạt {quiz.passing_score ? `${quiz.passing_score}%` : "80%"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Card Footer */}
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-border/70 mt-auto">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={quiz.author?.avatar || "/images/avatar-student.jpg"}
+                          alt=""
+                          width={24}
+                          height={24}
+                          className="w-6 h-6 rounded-full object-cover border border-border shrink-0 bg-muted"
+                        />
+                        <span className="text-xs text-muted-foreground truncate max-w-[104px]">
+                          {quiz.author?.name || "OpenQuiz"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {canManage && (
+                          <button
+                            type="button"
+                            aria-label={`Chỉnh sửa câu hỏi trong ${quiz.title}`}
+                            title="Chỉnh sửa câu hỏi trong đề thi"
+                            className="p-1.5 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-lg transition-colors duration-200 cursor-pointer"
+                            onClick={() => setEditingQuiz(quiz)}
+                          >
+                            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          aria-label={`Xem và in đề thi ${quiz.title}`}
+                          title="Xem & In đề thi ra giấy"
+                          className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg transition-colors duration-200 cursor-pointer"
+                          onClick={() => setPrintingQuiz(quiz)}
+                        >
+                          <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Sao chép liên kết đề thi ${quiz.title}`}
+                          title="Sao chép link làm bài gửi bạn bè"
+                          className="p-1.5 text-muted-foreground hover:text-primary hover:bg-secondary rounded-lg transition-colors duration-200 cursor-pointer"
+                          onClick={() => handleShareQuiz(quiz)}
+                        >
+                          {copiedQuizId === quiz.id ? (
+                            <CheckCircle2
+                              className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          )}
+                        </button>
+                        <a
+                          href={`mailto:contact.openquiz@gmail.com?subject=${encodeURIComponent(
+                            `[Báo cáo vi phạm] Đề thi #${quiz.id} - ${quiz.title}`
+                          )}&body=${encodeURIComponent(
+                            `Kính gửi BQT OpenQuiz,\n\nTôi muốn báo cáo đề thi sau vì lý do vi phạm bản quyền / nội dung:\n- Tên đề: ${quiz.title}\n- ID: ${quiz.id}\n- Lý do chi tiết: \n\nXin cảm ơn!`
+                          )}`}
+                          aria-label={`Báo cáo vi phạm đề thi ${quiz.title}`}
+                          title="Báo cáo vi phạm bản quyền hoặc nội dung không phù hợp"
+                          className="p-1.5 text-muted-foreground hover:text-amber-700 dark:hover:text-amber-300 hover:bg-amber-500/10 rounded-lg transition-colors duration-200"
+                        >
+                          <Flag className="w-3.5 h-3.5" aria-hidden="true" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedQuiz(quiz)}
+                          className="ml-0.5 inline-flex items-center gap-1.5 h-8 bg-primary hover:bg-primary/90 text-primary-foreground px-3 rounded-xl text-xs font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap"
+                        >
+                          <span>Luyện tập</span>
+                          <Play className="w-3 h-3 fill-current shrink-0" aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
-      {/* Render Modals */}
-      <QuizSettingsModal 
+      {/* Modals */}
+      <QuizSettingsModal
         isOpen={!!selectedQuiz}
         onClose={() => setSelectedQuiz(null)}
         quizId={selectedQuiz?.id}
@@ -842,8 +952,15 @@ export default function QuizzesPage() {
       />
 
       {copiedQuizId && (
-        <div className="fixed bottom-6 right-6 z-50 bg-card border border-border shadow-2xl rounded-2xl px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm font-semibold animate-in slide-in-from-bottom-3 text-foreground">
-          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-6 right-6 z-50 bg-card border border-border rounded-2xl px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-foreground shadow-[var(--shadow-elevated)]"
+        >
+          <CheckCircle2
+            className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+            aria-hidden="true"
+          />
           <span>Đã copy link bài thi! Bạn bè bấm vào link sẽ vào thẳng bài này.</span>
         </div>
       )}

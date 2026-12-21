@@ -87,15 +87,19 @@ function AuthCallbackContent() {
 
   if (error) {
     return (
-      <div className="w-full max-w-[420px] p-6 bg-card border border-border rounded-2xl text-center space-y-4 shadow-xl">
-        <div className="w-14 h-14 rounded-full bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
-          <AlertCircle className="w-7 h-7" />
+      <div
+        role="alert"
+        className="w-full max-w-[420px] p-6 bg-card border border-border rounded-2xl text-center space-y-4 shadow-xl"
+      >
+        <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+          <AlertCircle className="w-7 h-7" aria-hidden="true" />
         </div>
-        <h2 className="text-xl font-bold text-foreground">Đăng nhập thất bại</h2>
+        <h1 className="text-xl font-bold text-foreground tracking-tight">Đăng nhập thất bại</h1>
         <p className="text-sm text-muted-foreground leading-relaxed">{error}</p>
         <button
+          type="button"
           onClick={() => router.replace("/login")}
-          className="w-full py-2.5 px-4 rounded-lg bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-colors"
+          className="w-full py-2.5 px-4 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 transition-colors duration-200 cursor-pointer"
         >
           Quay lại trang Đăng nhập
         </button>
@@ -104,12 +108,17 @@ function AuthCallbackContent() {
   }
 
   return (
-    <div className="w-full max-w-[420px] p-8 bg-card border border-border rounded-2xl text-center space-y-4 shadow-xl">
-      <div className="w-14 h-14 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto">
-        <Loader2 className="w-7 h-7 animate-spin" />
+    <div
+      role="status"
+      aria-busy="true"
+      aria-live="polite"
+      className="w-full max-w-[420px] p-8 bg-card border border-border rounded-2xl text-center space-y-4 shadow-xl"
+    >
+      <div className="w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center mx-auto">
+        <Loader2 className="w-7 h-7 animate-spin" aria-hidden="true" />
       </div>
-      <h2 className="text-xl font-bold text-foreground">Đang xác thực Google...</h2>
-      <p className="text-sm text-muted-foreground">
+      <h1 className="text-xl font-bold text-foreground tracking-tight">Đang xác thực Google...</h1>
+      <p className="text-sm text-muted-foreground leading-relaxed">
         Vui lòng đợi trong giây lát, hệ thống đang đồng bộ phiên đăng nhập của bạn.
       </p>
     </div>
@@ -120,8 +129,12 @@ export default function AuthCallbackPage() {
   return (
     <Suspense
       fallback={
-        <div className="w-full max-w-[420px] p-8 bg-card border border-border rounded-2xl text-center space-y-4 shadow-xl">
-          <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto" />
+        <div
+          role="status"
+          aria-busy="true"
+          className="w-full max-w-[420px] p-8 bg-card border border-border rounded-2xl text-center space-y-4 shadow-xl"
+        >
+          <Loader2 className="w-8 h-8 animate-spin text-primary mx-auto" aria-hidden="true" />
           <p className="text-sm text-muted-foreground">Đang tải...</p>
         </div>
       }
