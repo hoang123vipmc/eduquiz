@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, Suspense } from "react";
+import React, { useEffect, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import api from "@/lib/axios";
@@ -12,8 +12,12 @@ function AuthCallbackContent() {
   const searchParams = useSearchParams();
   const login = useAuthStore((state) => state.login);
   const [error, setError] = useState<string | null>(null);
+  const hasHandledRef = useRef(false);
 
   useEffect(() => {
+    if (hasHandledRef.current) return;
+    hasHandledRef.current = true;
+
     const code = searchParams.get("code");
     const legacyToken = searchParams.get("token");
     const errorParam = searchParams.get("error");
