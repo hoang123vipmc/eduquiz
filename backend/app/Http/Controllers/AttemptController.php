@@ -35,12 +35,12 @@ class AttemptController extends Controller
             }
         }
 
-        return DB::transaction(function () use ($request, $quiz) {
+        return DB::transaction(function () use ($request, $quiz, $authUser) {
             $isFresh = $request->boolean('fresh') || $request->mode === 'practice';
 
             // Nếu là chế độ ôn tập (practice) hoặc có cờ fresh: kết thúc dứt điểm mọi phiên làm dở dang cũ để bắt đầu bài mới tinh
             if ($isFresh) {
-                QuizAttempt::where('user_id', $request->user()->id)
+                QuizAttempt::where('user_id', $authUser->id)
                     ->where('quiz_id', $quiz->id)
                     ->where('mode', $request->mode)
                     ->where('status', 'doing')
@@ -50,7 +50,7 @@ class AttemptController extends Controller
                     ]);
             } else {
                 // Kiểm tra xem có bài đang làm dở với cùng chế độ không (lock để tránh duplicate race condition)
-                $existingAttempt = QuizAttempt::where('user_id', $request->user()->id)
+                $existingAttempt = QuizAttempt::where('user_id', $authUser->id)
                     ->where('quiz_id', $quiz->id)
                     ->where('mode', $request->mode)
                     ->where('status', 'doing')
