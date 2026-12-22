@@ -9,6 +9,7 @@ import "katex/dist/katex.min.css";
 import { X, Sparkles, AlertTriangle, RefreshCw, Copy, Check, MessageSquare, Lightbulb, Star, BookmarkCheck, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { normalizeAiMarkdown } from "@/lib/aiMarkdown";
+import { cleanInlineText, normalizeLineBreaks } from "@/components/quiz/FormattedText";
 
 interface Option {
   id: number;
@@ -79,7 +80,7 @@ export function AskAIModal({
         signal: abortRef.current.signal,
         body: JSON.stringify({
           mode: m,
-          questionText,
+          questionText: normalizeLineBreaks(questionText),
           options,
           correctOptionText,
           selectedOptionText,
@@ -206,7 +207,7 @@ export function AskAIModal({
             Câu hỏi đang phân tích
           </p>
           <p className="text-xs sm:text-sm text-foreground line-clamp-2 leading-relaxed font-medium">
-            {questionText}
+            {cleanInlineText(questionText)}
           </p>
         </div>
 
