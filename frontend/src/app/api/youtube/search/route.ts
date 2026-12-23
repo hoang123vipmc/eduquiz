@@ -154,8 +154,35 @@ export async function GET(request: NextRequest) {
 
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
-      const reason = errBody?.error?.errors?.[0]?.reason || "";
-      if (res.status === 403 && /quota|rateLimit|dailyLimit/i.test(String(reason))) {
+      const reason = String(errBody?.error?.errors?.[0]?.reason || "");
+      const errMsg = String(errBody?.error?.message || "");
+      console.warn("[YouTubeSearch] upstream error", { status: res.status, reason, errMsg });
+
+      if (reason === "accessNotConfigured" || /has not been used|not enabled/i.test(errMsg)) {
+        return NextResponse.json({
+          success: false,
+          code: "API_DISABLED",
+          message:
+            "YouTube Data API v3 chưa được bật trên Google Cloud cho key này.",
+        });
+      }
+      if (/referer|ipRefererBlocked|blocked/i.test(reason) || /referer|blocked/i.test(errMsg)) {
+        return NextResponse.json({
+          success: false,
+          code: "KEY_RESTRICTED",
+          message:
+            "YOUTUBE_API_KEY đang bật giới hạn Website (HTTP Referrer). Hãy chuyển Application restrictions về None trên Google Cloud.",
+        });
+      }
+      if (/keyInvalid|badRequest/i.test(reason) || /API key not valid/i.test(errMsg)) {
+        return NextResponse.json({
+          success: false,
+          code: "KEY_INVALID",
+          message:
+            "YOUTUBE_API_KEY không hợp lệ. Vui lòng kiểm tra lại key trên Vercel.",
+        });
+      }
+      if (res.status === 403 && /quota|rateLimit|dailyLimit/i.test(reason)) {
         return NextResponse.json({
           success: false,
           code: "QUOTA_EXCEEDED",

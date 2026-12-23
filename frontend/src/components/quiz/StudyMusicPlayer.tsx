@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Music,
   Minus,
@@ -14,6 +14,7 @@ import {
   ExternalLink,
   ListMusic,
   Play,
+  GripVertical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -24,10 +25,91 @@ import {
 
 type PlayerView = "closed" | "expanded" | "minimized";
 type PanelTab = "presets" | "saved" | "results";
+type DragTarget =
+  | { kind: "move"; startX: number; startY: number; origX: number; origY: number; moved: boolean }
+  | { kind: "resize-br"; startX: number; origWidth: number }
+  | {
+      kind: "resize-tr";
+      startX: number;
+      startY: number;
+      origWidth: number;
+      origBottom: number;
+    };
+
+interface PlayerLayout {
+  x: number;
+  y: number;
+  width: number;
+}
 
 const SAVED_KEY = "openquiz_saved_music_v1";
 const LAST_KEY = "openquiz_last_music_v1";
+const LAYOUT_KEY = "openquiz_music_layout_v1";
 const MAX_SAVED_TRACKS = 15;
+const DEFAULT_WIDTH = 348;
+const MIN_WIDTH = 280;
+const MAX_WIDTH = 680;
+const EDGE_MARGIN = 12;
+
+function getMaxAllowedWidth(): number {
+  if (typeof window === "undefined") return MAX_WIDTH;
+  return Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, window.innerWidth - EDGE_MARGIN * 2));
+}
+
+function clampWidth(w: number): number {
+  return Math.round(Math.min(getMaxAllowedWidth(), Math.max(MIN_WIDTH, w)));
+}
+
+function clampPosition(x: number, y: number, elWidth: number, elHeight: number): { x: number; y: number } {
+  if (typeof window === "undefined") return { x, y };
+  const maxX = Math.max(EDGE_MARGIN, window.innerWidth - elWidth - EDGE_MARGIN);
+  const maxY = Math.max(EDGE_MARGIN, window.innerHeight - elHeight - EDGE_MARGIN);
+  return {
+    x: Math.round(Math.min(maxX, Math.max(EDGE_MARGIN, x))),
+    y: Math.round(Math.min(maxY, Math.max(EDGE_MARGIN, y))),
+  };
+}
+
+function getDefaultLayout(): PlayerLayout {
+  if (typeof window === "undefined") return { x: 16, y: 120, width: DEFAULT_WIDTH };
+  const width = clampWidth(DEFAULT_WIDTH);
+  const estHeight = Math.min(470, window.innerHeight - EDGE_MARGIN * 2);
+  const y = Math.max(EDGE_MARGIN, window.innerHeight - estHeight - 16);
+  return { x: 16, y, width };
+}
+
+function readLayout(): PlayerLayout {
+  const fallback = getDefaultLayout();
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<PlayerLayout>;
+    if (
+      typeof parsed.x === "number" &&
+      typeof parsed.y === "number" &&
+      typeof parsed.width === "number" &&
+      Number.isFinite(parsed.x) &&
+      Number.isFinite(parsed.y) &&
+      Number.isFinite(parsed.width)
+    ) {
+      const width = clampWidth(parsed.width);
+      const pos = clampPosition(parsed.x, parsed.y, width, 240);
+      return { x: pos.x, y: pos.y, width };
+    }
+  } catch {
+    // Ignore malformed layout entry.
+  }
+  return fallback;
+}
+
+function saveLayout(layout: PlayerLayout): void {
+  try {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+  } catch {
+    // Ignore storage quota errors.
+  }
+}
 
 function readSavedTracks(): YouTubeTrack[] {
   if (typeof window === "undefined") return [];
@@ -72,10 +154,50 @@ export function StudyMusicPlayer() {
     fallbackQuery?: string;
   } | null>(null);
 
+  const [layout, setLayout] = useState<PlayerLayout>({ x: 16, y: 120, width: DEFAULT_WIDTH });
+  const [isInteracting, setIsInteracting] = useState(false);
+  const [maxAllowedWidth, setMaxAllowedWidth] = useState<number>(MAX_WIDTH);
+
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const pillRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<DragTarget | null>(null);
+  const layoutRef = useRef<PlayerLayout>(layout);
+
+  useEffect(() => {
+    layoutRef.current = layout;
+  }, [layout]);
+
   useEffect(() => {
     setSavedTracks(readSavedTracks());
     setActiveTrack(readLastTrack());
+    setMaxAllowedWidth(getMaxAllowedWidth());
+    setLayout(readLayout());
   }, []);
+
+  const clampActiveBounds = useCallback(() => {
+    if (typeof window === "undefined") return;
+    setMaxAllowedWidth(getMaxAllowedWidth());
+    setLayout((prev) => {
+      const nextWidth = clampWidth(prev.width);
+      const activeEl = view === "expanded" ? cardRef.current : view === "minimized" ? pillRef.current : null;
+      const elW = view === "expanded" ? nextWidth : activeEl?.offsetWidth || 220;
+      const elH = activeEl?.offsetHeight || (view === "expanded" ? 420 : 40);
+      const nextPos = clampPosition(prev.x, prev.y, elW, elH);
+      if (nextWidth === prev.width && nextPos.x === prev.x && nextPos.y === prev.y) {
+        return prev;
+      }
+      return { x: nextPos.x, y: nextPos.y, width: nextWidth };
+    });
+  }, [view]);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(clampActiveBounds);
+    window.addEventListener("resize", clampActiveBounds);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", clampActiveBounds);
+    };
+  }, [clampActiveBounds, view]);
 
   useEffect(() => {
     if (view !== "expanded") return;
@@ -87,6 +209,137 @@ export function StudyMusicPlayer() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [view]);
+
+  useEffect(() => {
+    const onPointerMove = (e: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+
+      if (drag.kind === "move") {
+        const dx = e.clientX - drag.startX;
+        const dy = e.clientY - drag.startY;
+        if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+        drag.moved = true;
+
+        const el = view === "expanded" ? cardRef.current : pillRef.current;
+        const elW = el?.offsetWidth || layoutRef.current.width;
+        const elH = el?.offsetHeight || 44;
+        const nextPos = clampPosition(drag.origX + dx, drag.origY + dy, elW, elH);
+        setLayout((prev) => ({ ...prev, x: nextPos.x, y: nextPos.y }));
+        return;
+      }
+
+      if (drag.kind === "resize-br") {
+        const dx = e.clientX - drag.startX;
+        const maxW = Math.min(MAX_WIDTH, window.innerWidth - layoutRef.current.x - EDGE_MARGIN);
+        const nextWidth = Math.round(Math.min(Math.max(MIN_WIDTH, maxW), Math.max(MIN_WIDTH, drag.origWidth + dx)));
+        setLayout((prev) => ({ ...prev, width: nextWidth }));
+        return;
+      }
+
+      if (drag.kind === "resize-tr") {
+        const dx = e.clientX - drag.startX;
+        const dy = drag.startY - e.clientY;
+        // Scale width smoothly by whichever axis moved further while locking 16:9 video ratio.
+        const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy * (16 / 9);
+        const maxW = Math.min(MAX_WIDTH, window.innerWidth - layoutRef.current.x - EDGE_MARGIN);
+        const nextWidth = Math.round(Math.min(Math.max(MIN_WIDTH, maxW), Math.max(MIN_WIDTH, drag.origWidth + delta)));
+        const currentH = cardRef.current?.offsetHeight || 400;
+        const nextY = Math.max(EDGE_MARGIN, drag.origBottom - currentH);
+        setLayout((prev) => ({ ...prev, width: nextWidth, y: nextY }));
+      }
+    };
+
+    const onPointerUp = () => {
+      if (!dragRef.current) return;
+      const wasMovedOrResized = dragRef.current.kind !== "move" || dragRef.current.moved;
+      dragRef.current = null;
+      setIsInteracting(false);
+      if (wasMovedOrResized) {
+        saveLayout(layoutRef.current);
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+    };
+  }, [view]);
+
+  const startMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button, input, a")) return;
+    e.preventDefault();
+    dragRef.current = {
+      kind: "move",
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: layoutRef.current.x,
+      origY: layoutRef.current.y,
+      moved: false,
+    };
+    setIsInteracting(true);
+  };
+
+  const startResizeBR = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    dragRef.current = {
+      kind: "resize-br",
+      startX: e.clientX,
+      origWidth: layoutRef.current.width,
+    };
+    setIsInteracting(true);
+  };
+
+  const startResizeTR = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = cardRef.current?.getBoundingClientRect();
+    dragRef.current = {
+      kind: "resize-tr",
+      startX: e.clientX,
+      startY: e.clientY,
+      origWidth: layoutRef.current.width,
+      origBottom: rect ? rect.bottom : window.innerHeight - 16,
+    };
+    setIsInteracting(true);
+  };
+
+  const resetWidth = () => {
+    const nextWidth = clampWidth(DEFAULT_WIDTH);
+    const elH = cardRef.current?.offsetHeight || 420;
+    const pos = clampPosition(layoutRef.current.x, layoutRef.current.y, nextWidth, elH);
+    const next = { x: pos.x, y: pos.y, width: nextWidth };
+    setLayout(next);
+    saveLayout(next);
+  };
+
+  const handleResizeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    let delta = 0;
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") delta = 32;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") delta = -32;
+    else if (e.key === "Home") {
+      e.preventDefault();
+      resetWidth();
+      return;
+    } else {
+      return;
+    }
+    e.preventDefault();
+    const nextWidth = clampWidth(layoutRef.current.width + delta);
+    const elH = cardRef.current?.offsetHeight || 420;
+    const pos = clampPosition(layoutRef.current.x, layoutRef.current.y, nextWidth, elH);
+    const next = { x: pos.x, y: pos.y, width: nextWidth };
+    setLayout(next);
+    saveLayout(next);
+  };
 
   const persistTrack = (track: YouTubeTrack) => {
     setActiveTrack(track);
@@ -145,7 +398,6 @@ export function StudyMusicPlayer() {
       return;
     }
 
-    // Run keyword search via server proxy.
     setSearching(true);
     setActiveTab("results");
     try {
@@ -286,23 +538,31 @@ export function StudyMusicPlayer() {
   };
 
   return (
-    <div className="fixed bottom-20 lg:bottom-4 left-4 z-[60] print:hidden">
+    <div className="print:hidden">
       {/* Closed idle launcher (zero iframe mounted until clicked) */}
       {view === "closed" && (
-        <button
-          type="button"
-          onClick={() => setView("expanded")}
-          aria-label="Mở trình phát nhạc YouTube ôn bài"
-          className="inline-flex items-center gap-2 h-10 px-4 rounded-full bg-card border border-border hover:border-primary/50 text-foreground text-xs font-semibold shadow-lg transition-colors duration-200 cursor-pointer whitespace-nowrap"
-        >
-          <Music className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-          <span>Nhạc ôn bài</span>
-        </button>
+        <div className="fixed bottom-20 lg:bottom-4 left-4 z-[60]">
+          <button
+            type="button"
+            onClick={() => setView("expanded")}
+            aria-label="Mở trình phát nhạc YouTube ôn bài"
+            className="inline-flex items-center gap-2 h-10 px-4 rounded-full bg-card border border-border hover:border-primary/50 text-foreground text-xs font-semibold shadow-lg transition-colors duration-200 cursor-pointer whitespace-nowrap"
+          >
+            <Music className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+            <span>Nhạc ôn bài</span>
+          </button>
+        </div>
       )}
 
-      {/* Minimized background pill */}
+      {/* Minimized draggable background pill */}
       {view === "minimized" && (
-        <div className="inline-flex items-center gap-2 h-10 pl-3 pr-1.5 rounded-full bg-card border border-border shadow-lg max-w-[calc(100vw-2rem)]">
+        <div
+          ref={pillRef}
+          onPointerDown={startMove}
+          style={{ left: `${layout.x}px`, top: `${layout.y}px` }}
+          className="fixed z-[60] inline-flex items-center gap-1.5 h-10 pl-2 pr-1.5 rounded-full bg-card border border-border shadow-lg max-w-[calc(100vw-24px)] cursor-grab active:cursor-grabbing touch-none select-none"
+        >
+          <GripVertical className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
           <span
             className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none shrink-0"
             aria-hidden="true"
@@ -335,21 +595,32 @@ export function StudyMusicPlayer() {
         </div>
       )}
 
-      {/* Expanded card + persistent off-screen iframe when minimized so audio never stops */}
+      {/* Expanded draggable/resizable card + persistent off-screen iframe when minimized */}
       {iframeMounted && (
         <div
+          ref={cardRef}
           role={view === "expanded" ? "region" : undefined}
           aria-label={view === "expanded" ? "Trình phát nhạc YouTube ôn bài" : undefined}
+          style={
+            view === "expanded"
+              ? { left: `${layout.x}px`, top: `${layout.y}px`, width: `${layout.width}px` }
+              : undefined
+          }
           className={cn(
-            "w-[calc(100vw-2rem)] sm:w-[348px] rounded-2xl bg-card border border-border shadow-2xl overflow-hidden",
+            "fixed z-[60] rounded-2xl bg-card border border-border shadow-2xl overflow-hidden flex flex-col",
             view === "minimized"
-              ? "fixed -left-[9999px] top-0 w-[200px] opacity-0 pointer-events-none"
-              : "animate-scale-in motion-reduce:animate-none"
+              ? "-left-[9999px] top-0 w-[200px] opacity-0 pointer-events-none"
+              : "max-h-[calc(100dvh-24px)] animate-scale-in motion-reduce:animate-none"
           )}
         >
-          {/* Header */}
-          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-border bg-secondary/40">
-            <div className="flex items-center gap-2 min-w-0">
+          {/* Draggable Header */}
+          <div
+            onPointerDown={startMove}
+            title="Kéo để di chuyển"
+            className="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-border bg-secondary/40 shrink-0 cursor-grab active:cursor-grabbing touch-none select-none"
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <GripVertical className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
               <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
                 <Music className="w-3.5 h-3.5" aria-hidden="true" />
               </div>
@@ -402,9 +673,15 @@ export function StudyMusicPlayer() {
             </div>
           </div>
 
-          <div className="p-3 space-y-2.5">
-            {/* Persistent YouTube 16:9 iframe */}
-            <div className="aspect-video w-full rounded-xl overflow-hidden border border-border bg-black">
+          {/* Scrollable body prevents vertical clipping when enlarged */}
+          <div className="p-3 space-y-2.5 overflow-y-auto min-h-0">
+            {/* Persistent 16:9 YouTube iframe (locked ratio avoids distortion) */}
+            <div
+              className={cn(
+                "aspect-video w-full rounded-xl overflow-hidden border border-border bg-black shrink-0",
+                isInteracting && "pointer-events-none select-none"
+              )}
+            >
               <iframe
                 key={activeTrack.embedUrl}
                 src={activeTrack.embedUrl}
@@ -541,12 +818,43 @@ export function StudyMusicPlayer() {
                     ))}
                 </div>
 
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  Một số video bản quyền có thể tắt phát nhúng ngoài YouTube.
+                <p className="text-[11px] text-muted-foreground leading-snug pr-4">
+                  Kéo thanh tiêu đề để di chuyển; kéo góc phải để chỉnh cỡ (tỷ lệ 16:9).
                 </p>
               </>
             )}
           </div>
+
+          {/* Resize Handles (expanded only) */}
+          {view === "expanded" && (
+            <>
+              <div
+                onPointerDown={startResizeTR}
+                onDoubleClick={resetWidth}
+                title="Kéo góc trên phải để đổi kích thước (nhấp đúp để đặt lại)"
+                aria-hidden="true"
+                className="absolute top-0 right-0 w-3.5 h-3.5 cursor-nesw-resize touch-none z-10"
+              />
+              <div
+                role="slider"
+                tabIndex={0}
+                aria-label="Kéo để thay đổi kích thước trình phát nhạc"
+                aria-valuemin={MIN_WIDTH}
+                aria-valuemax={maxAllowedWidth}
+                aria-valuenow={layout.width}
+                onPointerDown={startResizeBR}
+                onDoubleClick={resetWidth}
+                onKeyDown={handleResizeKeyDown}
+                title="Kéo để phóng to/thu nhỏ (nhấp đúp để đặt lại)"
+                className="absolute bottom-0 right-0 w-5 h-5 flex items-end justify-end p-0.5 cursor-nwse-resize touch-none text-muted-foreground/70 hover:text-primary transition-colors z-10"
+              >
+                <svg className="w-3 h-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+                  <path d="M10.5 3.5L3.5 10.5" />
+                  <path d="M10.5 7.5L7.5 10.5" />
+                </svg>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>
