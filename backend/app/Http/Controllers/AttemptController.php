@@ -16,7 +16,7 @@ class AttemptController extends Controller
     public function start(Request $request)
     {
         $request->validate([
-            'quiz_id' => 'required|exists:quizzes,id',
+            'quiz_id' => 'required|integer|min:1',
             'mode' => 'required|in:practice,exam',
             'unlimited' => 'nullable|boolean',
             'fresh' => 'nullable|boolean'
@@ -35,50 +35,35 @@ class AttemptController extends Controller
             }
         }
 
-        return DB::transaction(function () use ($request, $quiz, $authUser) {
-            $isFresh = $request->boolean('fresh') || $request->mode === 'practice';
+        $isFresh = $request->boolean('fresh') || $request->mode === 'practice';
+        $isUnlimited = $request->input('unlimited', false) || $request->mode === 'practice';
+        $remainingTime = $isUnlimited ? null : $quiz->duration_minutes * 60;
 
-            // Nếu là chế độ ôn tập (practice) hoặc có cờ fresh: kết thúc dứt điểm mọi phiên làm dở dang cũ để bắt đầu bài mới tinh
-            if ($isFresh) {
-                QuizAttempt::where('user_id', $authUser->id)
-                    ->where('quiz_id', $quiz->id)
-                    ->where('mode', $request->mode)
-                    ->where('status', 'doing')
-                    ->update([
-                        'status' => 'submitted',
-                        'ended_at' => now()
-                    ]);
-            } else {
-                // Kiểm tra xem có bài đang làm dở với cùng chế độ không (lock để tránh duplicate race condition)
-                $existingAttempt = QuizAttempt::where('user_id', $authUser->id)
-                    ->where('quiz_id', $quiz->id)
-                    ->where('mode', $request->mode)
-                    ->where('status', 'doing')
-                    ->lockForUpdate()
-                    ->first();
+        // Fetch/cache questions outside any DB transaction to avoid holding locks during cache/DB reads.
+        $allQuestions = QuizQuestionCache::getAll((int) $quiz->id);
+        $limit = (int) $request->input('question_limit', 0);
+        $totalInQuiz = count($allQuestions);
 
-                if ($existingAttempt) {
-                    return $this->resume($request, $existingAttempt->id);
-                }
-            }
+        if ($limit > 0 && $limit < $totalInQuiz) {
+            $shuffled = $allQuestions;
+            shuffle($shuffled);
+            $selectedQuestions = array_slice($shuffled, 0, $limit);
+            $questionIds = array_column($selectedQuestions, 'id');
+        } else {
+            $selectedQuestions = $allQuestions;
+            $questionIds = null;
+        }
 
-            $isUnlimited = $request->input('unlimited', false) || $request->mode === 'practice';
-            $remainingTime = $isUnlimited ? null : $quiz->duration_minutes * 60;
-
-            // Xử lý rút ngẫu nhiên số lượng câu hỏi từ bộ đề đã cache (tránh ORDER BY RANDOM() nặng DB)
-            $allQuestions = QuizQuestionCache::getAll((int) $quiz->id);
-            $limit = (int) $request->input('question_limit', 0);
-            $totalInQuiz = count($allQuestions);
-
-            if ($limit > 0 && $limit < $totalInQuiz) {
-                $shuffled = $allQuestions;
-                shuffle($shuffled);
-                $selectedQuestions = array_slice($shuffled, 0, $limit);
-                $questionIds = array_column($selectedQuestions, 'id');
-            } else {
-                $selectedQuestions = $allQuestions;
-                $questionIds = null;
-            }
+        if ($isFresh) {
+            // Practice / fresh start skips transaction overhead (saves BEGIN/COMMIT round-trips).
+            QuizAttempt::where('user_id', $authUser->id)
+                ->where('quiz_id', $quiz->id)
+                ->where('mode', $request->mode)
+                ->where('status', 'doing')
+                ->update([
+                    'status' => 'submitted',
+                    'ended_at' => now()
+                ]);
 
             $attempt = QuizAttempt::create([
                 'user_id' => $authUser->id,
@@ -89,31 +74,60 @@ class AttemptController extends Controller
                 'remaining_time' => $remainingTime,
                 'status' => 'doing'
             ]);
+        } else {
+            $attemptOrResponse = DB::transaction(function () use ($request, $quiz, $authUser, $questionIds, $remainingTime) {
+                $existingAttempt = QuizAttempt::where('user_id', $authUser->id)
+                    ->where('quiz_id', $quiz->id)
+                    ->where('mode', $request->mode)
+                    ->where('status', 'doing')
+                    ->lockForUpdate()
+                    ->first();
 
-            $canSeeAnswer = $attempt->mode === 'practice'
-                || $authUser->role === 'admin'
-                || $authUser->isOwnerOrSuperAdmin()
-                || (int) $authUser->id === (int) $quiz->user_id;
+                if ($existingAttempt) {
+                    return $this->resume($request, $existingAttempt->id);
+                }
 
-            // Trả về trạng thái bắt đầu, metadata đề thi và danh sách câu hỏi
-            return response()->json([
-                'success' => true,
-                'message' => 'Bắt đầu làm bài.',
-                'data' => [
-                    'attempt_id' => $attempt->id,
-                    'mode' => $attempt->mode,
-                    'remaining_time' => $attempt->remaining_time,
-                    'elapsed_time' => 0,
-                    'quiz' => [
-                        'id' => $quiz->id,
-                        'title' => $quiz->title,
-                        'category' => $quiz->category?->name,
-                    ],
-                    'total_questions' => count($selectedQuestions),
-                    'questions' => QuizQuestionCache::formatForClient($selectedQuestions, $canSeeAnswer),
-                ]
-            ]);
-        });
+                return QuizAttempt::create([
+                    'user_id' => $authUser->id,
+                    'quiz_id' => $quiz->id,
+                    'question_ids' => $questionIds,
+                    'mode' => $request->mode,
+                    'started_at' => now(),
+                    'remaining_time' => $remainingTime,
+                    'status' => 'doing'
+                ]);
+            });
+
+            if (!$attemptOrResponse instanceof QuizAttempt) {
+                return $attemptOrResponse;
+            }
+            $attempt = $attemptOrResponse;
+        }
+
+        $canSeeAnswer = $attempt->mode === 'practice'
+            || $authUser->role === 'admin'
+            || $authUser->isOwnerOrSuperAdmin()
+            || (int) $authUser->id === (int) $quiz->user_id;
+
+        // Trả về trạng thái bắt đầu, metadata đề thi và danh sách câu hỏi
+        return response()->json([
+            'success' => true,
+            'message' => 'Bắt đầu làm bài.',
+            'data' => [
+                'attempt_id' => $attempt->id,
+                'mode' => $attempt->mode,
+                'remaining_time' => $attempt->remaining_time,
+                'elapsed_time' => 0,
+                'quiz' => [
+                    'id' => $quiz->id,
+                    'title' => $quiz->title,
+                    'category' => $quiz->category?->name,
+                    'updated_at' => $quiz->updated_at?->toIso8601String(),
+                ],
+                'total_questions' => count($selectedQuestions),
+                'questions' => QuizQuestionCache::formatForClient($selectedQuestions, $canSeeAnswer),
+            ]
+        ]);
     }
 
     public function resume(Request $request, $id)
@@ -170,6 +184,7 @@ class AttemptController extends Controller
                     'id' => $quiz->id,
                     'title' => $quiz->title,
                     'category' => $quiz->category?->name,
+                    'updated_at' => $quiz->updated_at?->toIso8601String(),
                 ],
                 'answers' => $attempt->answers()->pluck('option_id', 'question_id'),
                 'total_questions' => count($resumeQuestions),
@@ -467,6 +482,7 @@ class AttemptController extends Controller
                         'id' => $quiz->id,
                         'title' => $quiz->title,
                         'category' => $quiz->category?->name,
+                        'updated_at' => $quiz->updated_at?->toIso8601String(),
                     ],
                     'mode' => $newAttempt->mode,
                     'remaining_time' => null,

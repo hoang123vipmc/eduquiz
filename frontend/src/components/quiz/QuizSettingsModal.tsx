@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { X, CheckCircle2, Clock, Settings, HelpCircle, EyeOff, Monitor, Sparkles, Sliders, Share2, Play, Calendar } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatQuizUploadDate } from '@/lib/utils/time';
+import { useQuizStore } from '@/store/quizStore';
 
 export interface QuizConfig {
   examMode: 'practice' | 'exam';
@@ -21,9 +23,12 @@ interface QuizSettingsModalProps {
   quizTitle?: string;
   totalQuestions?: number;
   createdAt?: string | null;
+  updatedAt?: string | null;
 }
 
-export function QuizSettingsModal({ isOpen, onClose, onConfirm, quizId, quizTitle, totalQuestions, createdAt }: QuizSettingsModalProps) {
+export function QuizSettingsModal({ isOpen, onClose, onConfirm, quizId, quizTitle, totalQuestions, createdAt, updatedAt }: QuizSettingsModalProps) {
+  const router = useRouter();
+  const prefetchStartQuiz = useQuizStore((s) => s.prefetchStartQuiz);
   const [examMode, setExamMode] = useState<'practice' | 'exam'>('practice');
   const [shuffleQuestions, setShuffleQuestions] = useState(false);
   const [shuffleOptions, setShuffleOptions] = useState(false);
@@ -60,6 +65,12 @@ export function QuizSettingsModal({ isOpen, onClose, onConfirm, quizId, quizTitl
     }
   }, [examMode]);
 
+  React.useEffect(() => {
+    if (isOpen && quizId) {
+      router.prefetch(`/play/${quizId}`);
+    }
+  }, [isOpen, quizId, router]);
+
   if (!isOpen) return null;
 
   const uploadDate = formatQuizUploadDate(createdAt);
@@ -70,6 +81,18 @@ export function QuizSettingsModal({ isOpen, onClose, onConfirm, quizId, quizTitl
     else if (questionCountType === '60') finalLimit = 60;
     else if (questionCountType === '120') finalLimit = 120;
     else if (questionCountType === 'custom') finalLimit = Math.max(1, customCount || 10);
+
+    if (quizId) {
+      prefetchStartQuiz(
+        quizId,
+        examMode,
+        unlimitedTime,
+        shuffleQuestions,
+        shuffleOptions,
+        finalLimit,
+        updatedAt
+      );
+    }
 
     onConfirm({
       examMode,

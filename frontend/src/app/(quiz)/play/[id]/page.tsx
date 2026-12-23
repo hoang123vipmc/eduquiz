@@ -191,8 +191,11 @@ export default function QuizPlayerPage() {
   };
 
   const [bookmarkedIds, setBookmarkedIds] = useState<number[]>([]);
+  const bookmarksLoadedRef = useRef(false);
 
   useEffect(() => {
+    if (loading || bookmarksLoadedRef.current || questions.length === 0) return;
+    bookmarksLoadedRef.current = true;
     const fetchBookmarkIds = async () => {
       try {
         const res = await api.get("/bookmarks/ids");
@@ -204,7 +207,7 @@ export default function QuizPlayerPage() {
       }
     };
     fetchBookmarkIds();
-  }, []);
+  }, [loading, questions.length]);
 
   const handleToggleBookmark = async (questionId: number) => {
     try {
@@ -320,7 +323,7 @@ export default function QuizPlayerPage() {
           unlimitedTime: params.get("unlimited") === "1" || modeParam === "practice" || !modeParam,
           questionLimit: limitParam,
         };
-        attemptPayload = (await startQuiz(
+        const startPromise = startQuiz(
           Number(id),
           config.mode,
           config.unlimitedTime,
@@ -328,7 +331,21 @@ export default function QuizPlayerPage() {
           config.shuffleOptions,
           true,
           config.questionLimit
-        )) as AttemptPayload | null;
+        );
+
+        // Instant 0ms render when optimistic practice cache hits while server start runs in background.
+        const liveState = useQuizStore.getState();
+        if (liveState.questions.length > 0 && liveState.isPractice) {
+          if (liveState.quizInfo?.title) {
+            setQuizInfo({
+              title: liveState.quizInfo.title,
+              category: liveState.quizInfo.category || undefined,
+            });
+          }
+          setLoading(false);
+        }
+
+        attemptPayload = (await startPromise) as AttemptPayload | null;
       }
 
       if (attemptPayload?.quiz?.title) {

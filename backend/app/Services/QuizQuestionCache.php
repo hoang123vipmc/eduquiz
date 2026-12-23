@@ -7,11 +7,11 @@ use Illuminate\Support\Facades\Cache;
 
 class QuizQuestionCache
 {
-    private const TTL_SECONDS = 3600;
+    private const TTL_SECONDS = 86400;
 
     public static function cacheKey(int $quizId): string
     {
-        return "quiz_questions_v1_{$quizId}";
+        return "quiz_questions_v2_{$quizId}";
     }
 
     /**
@@ -22,21 +22,23 @@ class QuizQuestionCache
     public static function getAll(int $quizId): array
     {
         return Cache::remember(self::cacheKey($quizId), self::TTL_SECONDS, function () use ($quizId) {
-            return Question::where('quiz_id', $quizId)
-                ->with('options')
+            return Question::select(['id', 'quiz_id', 'question_text', 'question_image', 'explanation', 'type', 'order'])
+                ->where('quiz_id', $quizId)
+                ->with(['options' => static function ($q): void {
+                    $q->select(['id', 'question_id', 'option_text', 'is_correct', 'order'])
+                        ->orderBy('order')
+                        ->orderBy('id');
+                }])
                 ->orderBy('order')
                 ->orderBy('id')
                 ->get()
                 ->map(static function (Question $q): array {
                     return [
                         'id' => $q->id,
-                        'quiz_id' => $q->quiz_id,
                         'question_text' => $q->question_text,
                         'question_image' => $q->question_image,
                         'explanation' => $q->explanation,
                         'type' => $q->type,
-                        'difficulty' => $q->difficulty,
-                        'points' => $q->points,
                         'order' => $q->order,
                         'options' => $q->options->map(static fn ($opt): array => [
                             'id' => $opt->id,

@@ -900,6 +900,7 @@ export default function QuizResultPage() {
           isOpen={showSettingsModal}
           onClose={() => setShowSettingsModal(false)}
           onConfirm={handleStartWithConfig}
+          quizId={result?.attempt?.quiz?.id || result?.quiz_id}
           quizTitle={result?.attempt?.quiz?.title}
           totalQuestions={
             result?.attempt?.quiz?.total_questions || result?.attempt?.quiz?.questions_count

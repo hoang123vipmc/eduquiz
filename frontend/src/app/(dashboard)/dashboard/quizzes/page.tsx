@@ -90,6 +90,7 @@ function normalizeQuiz(raw: Record<string, unknown>): ManagedQuiz {
     description: typeof raw.description === "string" ? raw.description : undefined,
     cover_image: typeof raw.cover_image === "string" ? raw.cover_image : undefined,
     created_at: typeof raw.created_at === "string" ? raw.created_at : undefined,
+    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : undefined,
   };
 }
 
@@ -939,6 +940,7 @@ export default function QuizzesPage() {
         quizTitle={selectedQuiz?.title}
         totalQuestions={selectedQuiz?.total_questions || selectedQuiz?.questions_count}
         createdAt={selectedQuiz?.created_at}
+        updatedAt={selectedQuiz?.updated_at}
         onConfirm={handleStartQuiz}
       />
 

@@ -1223,6 +1223,7 @@ export default function DashboardPage() {
         quizTitle={selectedQuiz?.title}
         totalQuestions={selectedQuiz?.total_questions || selectedQuiz?.questions_count}
         createdAt={selectedQuiz?.created_at}
+        updatedAt={selectedQuiz?.updated_at}
         onConfirm={handleConfirmQuiz}
       />
     </div>
