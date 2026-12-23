@@ -1,8 +1,15 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
+import { useQuizStore } from "@/store/quizStore";
+
+const StudyMusicPlayer = dynamic(
+  () => import("@/components/quiz/StudyMusicPlayer").then((mod) => mod.StudyMusicPlayer),
+  { ssr: false }
+);
 
 export default function QuizLayout({
   children,
@@ -10,7 +17,10 @@ export default function QuizLayout({
   children: React.ReactNode;
 }) {
   const { isAuthenticated, checkAuth } = useAuthStore();
+  const isPractice = useQuizStore((s) => s.isPractice);
+  const status = useQuizStore((s) => s.status);
   const router = useRouter();
+  const pathname = usePathname();
   const [mounted, setMounted] = React.useState(false);
 
   useEffect(() => {
@@ -32,10 +42,13 @@ export default function QuizLayout({
   if (!mounted) return null;
   if (!isAuthenticated && !localStorage.getItem('auth_token')) return null;
 
+  const showStudyMusic = Boolean(pathname?.startsWith("/play/") && isPractice && status === "doing");
+
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       {/* Không có sidebar/topbar chuẩn để focus vào việc làm bài */}
       {children}
+      {showStudyMusic && <StudyMusicPlayer />}
     </div>
   );
 }

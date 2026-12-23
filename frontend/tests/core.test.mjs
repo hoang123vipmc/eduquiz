@@ -6,6 +6,7 @@ import { isQuizMatchingSearch, rankQuizzesBySchedule } from "../src/lib/quizReco
 import { getSafeRedirectPath } from "../src/lib/safeRedirect.ts";
 import { normalizeAiMarkdown } from "../src/lib/aiMarkdown.ts";
 import { formatQuizDuration, formatQuizUploadDate } from "../src/lib/utils/time.ts";
+import { parseYouTubeInput } from "../src/lib/youtube.ts";
 
 describe("parseQuizText", () => {
   it("parses numbered questions with asterisk correct answer", () => {
@@ -136,5 +137,37 @@ describe("time utils", () => {
       formatQuizUploadDate(oldDate.toISOString(), now)?.short,
       `${pad(oldDate.getDate())}/${pad(oldDate.getMonth() + 1)}/${oldDate.getFullYear()}`
     );
+  });
+});
+
+describe("youtube utils", () => {
+  it("parses supported YouTube URL formats into safe nocookie embeds", () => {
+    const watch = parseYouTubeInput("https://www.youtube.com/watch?v=jfKfPfyJRdk");
+    assert.equal(watch?.id, "jfKfPfyJRdk");
+    assert.match(watch?.embedUrl || "", /^https:\/\/www\.youtube-nocookie\.com\/embed\/jfKfPfyJRdk\?/);
+
+    const short = parseYouTubeInput("https://youtu.be/lTRiuFIWV54?t=12");
+    assert.equal(short?.id, "lTRiuFIWV54");
+
+    const live = parseYouTubeInput("https://www.youtube.com/live/4xDzrJKXOOY");
+    assert.equal(live?.id, "4xDzrJKXOOY");
+
+    const shorts = parseYouTubeInput("https://youtube.com/shorts/mPZkdNFkNps");
+    assert.equal(shorts?.id, "mPZkdNFkNps");
+
+    const playlist = parseYouTubeInput("https://www.youtube.com/playlist?list=PL1234567890abcdef");
+    assert.equal(playlist?.isPlaylist, true);
+    assert.match(playlist?.embedUrl || "", /embed\/videoseries\?.*list=PL1234567890abcdef/);
+
+    const videoInList = parseYouTubeInput("https://www.youtube.com/watch?v=jfKfPfyJRdk&list=PL1234567890abcdef");
+    assert.equal(videoInList?.isPlaylist, true);
+    assert.match(videoInList?.embedUrl || "", /embed\/jfKfPfyJRdk\?.*list=PL1234567890abcdef/);
+  });
+
+  it("rejects untrusted hosts, javascript schemes, and plain search keywords", () => {
+    assert.equal(parseYouTubeInput("https://evil.com/watch?v=jfKfPfyJRdk"), null);
+    assert.equal(parseYouTubeInput("javascript:alert(1)"), null);
+    assert.equal(parseYouTubeInput("lofi study music"), null);
+    assert.equal(parseYouTubeInput(""), null);
   });
 });

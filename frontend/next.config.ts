@@ -24,6 +24,7 @@ const securityHeaders = [
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
       `connect-src 'self' ${apiOrigin} https://eduquiz-backend-nwaf.onrender.com http://localhost:8000 http://127.0.0.1:8000 https://res.cloudinary.com`,
+      "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
