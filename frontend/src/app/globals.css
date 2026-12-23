@@ -308,26 +308,6 @@
 }
 
 /* Liquid Glass floating player animations */
-@keyframes liquid-glass-pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.93);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-@keyframes liquid-glass-collapse-out {
-  from {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(10px) scale(0.9);
-  }
-}
 @keyframes liquid-glass-pill-in {
   from {
     opacity: 0;
@@ -347,14 +327,6 @@
     opacity: 1;
     transform: translateY(0);
   }
-}
-.animate-liquid-pop-in {
-  animation: liquid-glass-pop-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
-  transform-origin: bottom left;
-}
-.animate-liquid-collapse-out {
-  animation: liquid-glass-collapse-out 0.19s cubic-bezier(0.4, 0, 1, 1) forwards;
-  transform-origin: bottom left;
 }
 .animate-liquid-pill-in {
   animation: liquid-glass-pill-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;

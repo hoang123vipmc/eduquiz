@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Music,
   Minus,
@@ -44,6 +44,19 @@ interface PlayerLayout {
   videoOnly?: boolean;
 }
 
+interface MorphRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface MorphFrame extends MorphRect {
+  radius: number;
+  animate: boolean;
+  bodyVisible: boolean;
+}
+
 const SAVED_KEY = "openquiz_saved_music_v1";
 const LAST_KEY = "openquiz_last_music_v1";
 const LAYOUT_KEY = "openquiz_music_layout_v1";
@@ -51,6 +64,10 @@ const MAX_SAVED_TRACKS = 15;
 const DEFAULT_WIDTH = 348;
 const MIN_WIDTH = 280;
 const MAX_WIDTH = 760;
+const PILL_WIDTH = 256;
+const PILL_HEIGHT = 40;
+const CARD_RADIUS = 22;
+const PILL_RADIUS = 20;
 const EDGE_MARGIN = 12;
 
 function getMaxAllowedWidth(): number {
@@ -161,21 +178,38 @@ export function StudyMusicPlayer() {
   const [isInteracting, setIsInteracting] = useState(false);
   const [isMinimizing, setIsMinimizing] = useState(false);
   const [isMorphing, setIsMorphing] = useState(false);
+  const [morphFrame, setMorphFrame] = useState<MorphFrame | null>(null);
   const [maxAllowedWidth, setMaxAllowedWidth] = useState<number>(MAX_WIDTH);
 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const pillRef = useRef<HTMLDivElement | null>(null);
+  const launcherRef = useRef<HTMLButtonElement | null>(null);
   const dragRef = useRef<DragTarget | null>(null);
   const layoutRef = useRef<PlayerLayout>(layout);
   const videoOnlyRef = useRef<boolean>(videoOnly);
-  const minimizeTimerRef = useRef<number | null>(null);
+  const pendingExpandOriginRef = useRef<MorphRect | null>(null);
+  const morphActiveRef = useRef(false);
+  const raf1Ref = useRef<number | null>(null);
+  const raf2Ref = useRef<number | null>(null);
+  const morphEndTimerRef = useRef<number | null>(null);
   const morphTimerRef = useRef<number | null>(null);
 
-  const clearMinimizeTimer = useCallback(() => {
-    if (minimizeTimerRef.current !== null) {
-      window.clearTimeout(minimizeTimerRef.current);
-      minimizeTimerRef.current = null;
+  const cancelViewMorph = useCallback(() => {
+    if (raf1Ref.current !== null) {
+      cancelAnimationFrame(raf1Ref.current);
+      raf1Ref.current = null;
     }
+    if (raf2Ref.current !== null) {
+      cancelAnimationFrame(raf2Ref.current);
+      raf2Ref.current = null;
+    }
+    if (morphEndTimerRef.current !== null) {
+      window.clearTimeout(morphEndTimerRef.current);
+      morphEndTimerRef.current = null;
+    }
+    pendingExpandOriginRef.current = null;
+    morphActiveRef.current = false;
+    setMorphFrame(null);
     setIsMinimizing(false);
   }, []);
 
@@ -199,32 +233,145 @@ export function StudyMusicPlayer() {
   }, []);
 
   const handleMinimize = useCallback(() => {
-    if (view !== "expanded" || minimizeTimerRef.current !== null) return;
+    if (view !== "expanded" || isMinimizing) return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      cancelViewMorph();
       setView("minimized");
       return;
     }
-    setIsMinimizing(true);
-    minimizeTimerRef.current = window.setTimeout(() => {
-      minimizeTimerRef.current = null;
-      setIsMinimizing(false);
-      setView("minimized");
-    }, 190);
-  }, [view]);
+    const cardRect = cardRef.current?.getBoundingClientRect();
+    const startW = Math.round(cardRect?.width || layoutRef.current.width);
+    const startH = Math.round(cardRect?.height || 420);
+    const pillW = Math.min(PILL_WIDTH, window.innerWidth - EDGE_MARGIN * 2);
+    const pillPos = clampPosition(layoutRef.current.x, layoutRef.current.y, pillW, PILL_HEIGHT);
 
-  const handleExpand = useCallback(() => {
-    clearMinimizeTimer();
-    setView("expanded");
-  }, [clearMinimizeTimer]);
+    cancelViewMorph();
+    clearMorphTimer();
+    morphActiveRef.current = true;
+    setIsMinimizing(true);
+    setMorphFrame({
+      x: layoutRef.current.x,
+      y: layoutRef.current.y,
+      width: startW,
+      height: startH,
+      radius: CARD_RADIUS,
+      animate: false,
+      bodyVisible: true,
+    });
+
+    raf1Ref.current = requestAnimationFrame(() => {
+      raf1Ref.current = null;
+      raf2Ref.current = requestAnimationFrame(() => {
+        raf2Ref.current = null;
+        setMorphFrame({
+          x: pillPos.x,
+          y: pillPos.y,
+          width: pillW,
+          height: PILL_HEIGHT,
+          radius: PILL_RADIUS,
+          animate: true,
+          bodyVisible: false,
+        });
+        morphEndTimerRef.current = window.setTimeout(() => {
+          morphEndTimerRef.current = null;
+          morphActiveRef.current = false;
+          setMorphFrame(null);
+          setIsMinimizing(false);
+          if (pillPos.x !== layoutRef.current.x || pillPos.y !== layoutRef.current.y) {
+            setLayout((prev) => ({ ...prev, x: pillPos.x, y: pillPos.y }));
+          }
+          setView("minimized");
+        }, 240);
+      });
+    });
+  }, [view, isMinimizing, cancelViewMorph, clearMorphTimer]);
+
+  const handleExpand = useCallback(
+    (originEl?: HTMLElement | null) => {
+      cancelViewMorph();
+      clearMorphTimer();
+      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches && originEl) {
+        const rect = originEl.getBoundingClientRect();
+        pendingExpandOriginRef.current = {
+          x: Math.round(rect.left),
+          y: Math.round(rect.top),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        };
+      }
+      setView("expanded");
+    },
+    [cancelViewMorph, clearMorphTimer]
+  );
 
   const handleClose = useCallback(() => {
-    clearMinimizeTimer();
+    cancelViewMorph();
+    clearMorphTimer();
     setView("closed");
-  }, [clearMinimizeTimer]);
+  }, [cancelViewMorph, clearMorphTimer]);
+
+  useEffect(() => {
+    morphActiveRef.current = morphFrame !== null || isMinimizing;
+  }, [morphFrame, isMinimizing]);
+
+  useLayoutEffect(() => {
+    if (view !== "expanded" || !pendingExpandOriginRef.current || !cardRef.current) return;
+    const origin = pendingExpandOriginRef.current;
+    pendingExpandOriginRef.current = null;
+
+    const targetW = clampWidth(layoutRef.current.width);
+    const targetH = Math.min(
+      Math.round(cardRef.current.getBoundingClientRect().height),
+      window.innerHeight - EDGE_MARGIN * 2
+    );
+    const targetPos = clampPosition(layoutRef.current.x, layoutRef.current.y, targetW, targetH);
+
+    if (
+      targetPos.x !== layoutRef.current.x ||
+      targetPos.y !== layoutRef.current.y ||
+      targetW !== layoutRef.current.width
+    ) {
+      setLayout((prev) => ({ ...prev, x: targetPos.x, y: targetPos.y, width: targetW }));
+    }
+
+    morphActiveRef.current = true;
+    setMorphFrame({
+      x: origin.x,
+      y: origin.y,
+      width: origin.width,
+      height: origin.height,
+      radius: PILL_RADIUS,
+      animate: false,
+      bodyVisible: false,
+    });
+
+    raf1Ref.current = requestAnimationFrame(() => {
+      raf1Ref.current = null;
+      raf2Ref.current = requestAnimationFrame(() => {
+        raf2Ref.current = null;
+        setMorphFrame({
+          x: targetPos.x,
+          y: targetPos.y,
+          width: targetW,
+          height: targetH,
+          radius: CARD_RADIUS,
+          animate: true,
+          bodyVisible: true,
+        });
+        morphEndTimerRef.current = window.setTimeout(() => {
+          morphEndTimerRef.current = null;
+          morphActiveRef.current = false;
+          setMorphFrame(null);
+        }, 270);
+      });
+    });
+  }, [view]);
 
   useEffect(() => {
     return () => {
-      if (minimizeTimerRef.current !== null) window.clearTimeout(minimizeTimerRef.current);
+      if (raf1Ref.current !== null) cancelAnimationFrame(raf1Ref.current);
+      if (raf2Ref.current !== null) cancelAnimationFrame(raf2Ref.current);
+      if (morphEndTimerRef.current !== null) window.clearTimeout(morphEndTimerRef.current);
       if (morphTimerRef.current !== null) window.clearTimeout(morphTimerRef.current);
     };
   }, []);
@@ -247,7 +394,7 @@ export function StudyMusicPlayer() {
   }, []);
 
   const clampActiveBounds = useCallback(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || morphActiveRef.current) return;
     setMaxAllowedWidth(getMaxAllowedWidth());
     setLayout((prev) => {
       const nextWidth = clampWidth(prev.width);
@@ -346,6 +493,7 @@ export function StudyMusicPlayer() {
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button, input, a")) return;
     e.preventDefault();
+    cancelViewMorph();
     clearMorphTimer();
     dragRef.current = {
       kind: "move",
@@ -362,6 +510,7 @@ export function StudyMusicPlayer() {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    cancelViewMorph();
     clearMorphTimer();
     dragRef.current = {
       kind: "resize-br",
@@ -375,6 +524,7 @@ export function StudyMusicPlayer() {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    cancelViewMorph();
     clearMorphTimer();
     const rect = cardRef.current?.getBoundingClientRect();
     dragRef.current = {
@@ -457,7 +607,7 @@ export function StudyMusicPlayer() {
   const playTrack = (track: YouTubeTrack) => {
     persistTrack(track);
     setFeedback(null);
-    if (view === "closed") handleExpand();
+    if (view === "closed") handleExpand(launcherRef.current);
   };
 
   const isTrackSaved = (trackId: string) => savedTracks.some((t) => t.id === trackId);
@@ -647,8 +797,9 @@ export function StudyMusicPlayer() {
       {view === "closed" && (
         <div className="fixed bottom-20 lg:bottom-4 left-4 z-[60]">
           <button
+            ref={launcherRef}
             type="button"
-            onClick={handleExpand}
+            onClick={() => handleExpand(launcherRef.current)}
             aria-label="Mở trình phát nhạc YouTube ôn bài"
             className="liquid-glass-surface animate-liquid-pill-in motion-reduce:animate-none inline-flex items-center gap-2 h-10 px-4 rounded-full text-foreground text-xs font-semibold hover:brightness-105 transition-[filter,opacity] duration-200 cursor-pointer whitespace-nowrap"
           >
@@ -664,7 +815,7 @@ export function StudyMusicPlayer() {
           ref={pillRef}
           onPointerDown={startMove}
           style={{ left: `${layout.x}px`, top: `${layout.y}px` }}
-          className="liquid-glass-surface animate-liquid-pill-in motion-reduce:animate-none fixed z-[60] inline-flex items-center gap-1.5 h-10 pl-2 pr-1.5 rounded-full max-w-[calc(100vw-24px)] cursor-grab active:cursor-grabbing touch-none select-none"
+          className="liquid-glass-surface fixed z-[60] inline-flex items-center gap-1.5 w-[256px] h-10 pl-2 pr-1.5 rounded-full max-w-[calc(100vw-24px)] cursor-grab active:cursor-grabbing touch-none select-none"
         >
           <GripVertical className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
           <span
@@ -673,14 +824,14 @@ export function StudyMusicPlayer() {
           />
           <Music className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
           <span
-            className="text-xs font-semibold text-foreground truncate max-w-[140px]"
+            className="text-xs font-semibold text-foreground flex-1 min-w-0 truncate"
             title={activeTrack.title}
           >
             {activeTrack.title}
           </span>
           <button
             type="button"
-            onClick={handleExpand}
+            onClick={() => handleExpand(pillRef.current)}
             aria-label="Mở rộng trình phát nhạc"
             title="Mở rộng"
             className="w-7 h-7 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/10 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
@@ -707,7 +858,15 @@ export function StudyMusicPlayer() {
           aria-label={view === "expanded" ? "Trình phát nhạc YouTube ôn bài" : undefined}
           style={
             view === "expanded"
-              ? { left: `${layout.x}px`, top: `${layout.y}px`, width: `${layout.width}px` }
+              ? morphFrame
+                ? {
+                    left: `${morphFrame.x}px`,
+                    top: `${morphFrame.y}px`,
+                    width: `${morphFrame.width}px`,
+                    height: `${morphFrame.height}px`,
+                    borderRadius: `${morphFrame.radius}px`,
+                  }
+                : { left: `${layout.x}px`, top: `${layout.y}px`, width: `${layout.width}px` }
               : undefined
           }
           className={cn(
@@ -716,10 +875,11 @@ export function StudyMusicPlayer() {
               ? "-left-[9999px] top-0 w-[200px] opacity-0 pointer-events-none"
               : cn(
                   "liquid-glass-surface max-h-[calc(100dvh-24px)]",
-                  isMinimizing
-                    ? "animate-liquid-collapse-out pointer-events-none"
-                    : "animate-liquid-pop-in motion-reduce:animate-none",
-                  isMorphing &&
+                  morphFrame?.animate &&
+                    "transition-[left,top,width,height,border-radius] duration-[250ms] ease-[cubic-bezier(0.32,0.72,0,1)]",
+                  isMinimizing && "pointer-events-none",
+                  !morphFrame &&
+                    isMorphing &&
                     !isInteracting &&
                     !isMinimizing &&
                     "transition-[width,left,top] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -738,7 +898,7 @@ export function StudyMusicPlayer() {
             title="Kéo để di chuyển"
             className={cn(
               "flex items-center justify-between gap-2 border-b border-black/[0.07] dark:border-white/10 bg-white/25 dark:bg-white/[0.04] shrink-0 cursor-grab active:cursor-grabbing touch-none select-none",
-              videoOnly ? "px-2.5 py-1.5" : "px-3 py-2.5"
+              isMinimizing ? "h-10 px-2.5 py-0" : videoOnly ? "px-2.5 py-1.5" : "px-3 py-2.5"
             )}
           >
             <div className="flex items-center gap-1.5 min-w-0">
@@ -821,13 +981,19 @@ export function StudyMusicPlayer() {
           </div>
 
           {/* Scrollable body prevents vertical clipping when enlarged */}
-          <div className={cn("min-h-0", videoOnly ? "p-0" : "p-3 space-y-2.5 overflow-y-auto")}>
+          <div
+            className={cn(
+              "min-h-0 transition-opacity duration-150",
+              videoOnly ? "p-0" : "p-3 space-y-2.5 overflow-y-auto",
+              morphFrame && !morphFrame.bodyVisible ? "opacity-0" : "opacity-100"
+            )}
+          >
             {/* Persistent 16:9 YouTube iframe (locked ratio avoids distortion) */}
             <div
               className={cn(
                 "aspect-video w-full overflow-hidden bg-black shrink-0",
                 videoOnly ? "rounded-none border-0" : "rounded-xl border border-border",
-                isInteracting && "pointer-events-none select-none"
+                (isInteracting || morphFrame !== null) && "pointer-events-none select-none"
               )}
             >
               <iframe
@@ -974,7 +1140,7 @@ export function StudyMusicPlayer() {
           </div>
 
           {/* Resize Handles (expanded only) */}
-          {view === "expanded" && (
+          {view === "expanded" && !isMinimizing && !morphFrame && (
             <>
               <div
                 onPointerDown={startResizeTR}
