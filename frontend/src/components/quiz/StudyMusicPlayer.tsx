@@ -286,7 +286,7 @@ export function StudyMusicPlayer() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 print:hidden">
+    <div className="fixed bottom-20 lg:bottom-4 left-4 z-[60] print:hidden">
       {/* Closed idle launcher (zero iframe mounted until clicked) */}
       {view === "closed" && (
         <button
