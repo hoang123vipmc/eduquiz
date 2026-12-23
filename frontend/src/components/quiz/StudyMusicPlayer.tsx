@@ -15,6 +15,7 @@ import {
   ListMusic,
   Play,
   GripVertical,
+  PictureInPicture2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -40,6 +41,7 @@ interface PlayerLayout {
   x: number;
   y: number;
   width: number;
+  videoOnly?: boolean;
 }
 
 const SAVED_KEY = "openquiz_saved_music_v1";
@@ -48,7 +50,8 @@ const LAYOUT_KEY = "openquiz_music_layout_v1";
 const MAX_SAVED_TRACKS = 15;
 const DEFAULT_WIDTH = 348;
 const MIN_WIDTH = 280;
-const MAX_WIDTH = 680;
+const MAX_WIDTH = 760;
+const AUTO_VIDEO_ONLY_WIDTH = 400;
 const EDGE_MARGIN = 12;
 
 function getMaxAllowedWidth(): number {
@@ -95,7 +98,7 @@ function readLayout(): PlayerLayout {
     ) {
       const width = clampWidth(parsed.width);
       const pos = clampPosition(parsed.x, parsed.y, width, 240);
-      return { x: pos.x, y: pos.y, width };
+      return { x: pos.x, y: pos.y, width, videoOnly: Boolean(parsed.videoOnly) };
     }
   } catch {
     // Ignore malformed layout entry.
@@ -155,6 +158,7 @@ export function StudyMusicPlayer() {
   } | null>(null);
 
   const [layout, setLayout] = useState<PlayerLayout>({ x: 16, y: 120, width: DEFAULT_WIDTH });
+  const [videoOnly, setVideoOnly] = useState(false);
   const [isInteracting, setIsInteracting] = useState(false);
   const [maxAllowedWidth, setMaxAllowedWidth] = useState<number>(MAX_WIDTH);
 
@@ -162,16 +166,23 @@ export function StudyMusicPlayer() {
   const pillRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragTarget | null>(null);
   const layoutRef = useRef<PlayerLayout>(layout);
+  const videoOnlyRef = useRef<boolean>(videoOnly);
 
   useEffect(() => {
     layoutRef.current = layout;
   }, [layout]);
 
   useEffect(() => {
+    videoOnlyRef.current = videoOnly;
+  }, [videoOnly]);
+
+  useEffect(() => {
     setSavedTracks(readSavedTracks());
     setActiveTrack(readLastTrack());
     setMaxAllowedWidth(getMaxAllowedWidth());
-    setLayout(readLayout());
+    const initial = readLayout();
+    setLayout(initial);
+    setVideoOnly(Boolean(initial.videoOnly));
   }, []);
 
   const clampActiveBounds = useCallback(() => {
@@ -197,7 +208,7 @@ export function StudyMusicPlayer() {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", clampActiveBounds);
     };
-  }, [clampActiveBounds, view]);
+  }, [clampActiveBounds, view, videoOnly]);
 
   useEffect(() => {
     if (view !== "expanded") return;
@@ -233,7 +244,11 @@ export function StudyMusicPlayer() {
         const dx = e.clientX - drag.startX;
         const maxW = Math.min(MAX_WIDTH, window.innerWidth - layoutRef.current.x - EDGE_MARGIN);
         const nextWidth = Math.round(Math.min(Math.max(MIN_WIDTH, maxW), Math.max(MIN_WIDTH, drag.origWidth + dx)));
-        setLayout((prev) => ({ ...prev, width: nextWidth }));
+        if (nextWidth >= AUTO_VIDEO_ONLY_WIDTH && !videoOnlyRef.current) {
+          videoOnlyRef.current = true;
+          setVideoOnly(true);
+        }
+        setLayout((prev) => ({ ...prev, width: nextWidth, videoOnly: videoOnlyRef.current }));
         return;
       }
 
@@ -244,9 +259,13 @@ export function StudyMusicPlayer() {
         const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy * (16 / 9);
         const maxW = Math.min(MAX_WIDTH, window.innerWidth - layoutRef.current.x - EDGE_MARGIN);
         const nextWidth = Math.round(Math.min(Math.max(MIN_WIDTH, maxW), Math.max(MIN_WIDTH, drag.origWidth + delta)));
+        if (nextWidth >= AUTO_VIDEO_ONLY_WIDTH && !videoOnlyRef.current) {
+          videoOnlyRef.current = true;
+          setVideoOnly(true);
+        }
         const currentH = cardRef.current?.offsetHeight || 400;
         const nextY = Math.max(EDGE_MARGIN, drag.origBottom - currentH);
-        setLayout((prev) => ({ ...prev, width: nextWidth, y: nextY }));
+        setLayout((prev) => ({ ...prev, width: nextWidth, y: nextY, videoOnly: videoOnlyRef.current }));
       }
     };
 
@@ -256,7 +275,7 @@ export function StudyMusicPlayer() {
       dragRef.current = null;
       setIsInteracting(false);
       if (wasMovedOrResized) {
-        saveLayout(layoutRef.current);
+        saveLayout({ ...layoutRef.current, videoOnly: videoOnlyRef.current });
       }
     };
 
@@ -316,9 +335,30 @@ export function StudyMusicPlayer() {
     const nextWidth = clampWidth(DEFAULT_WIDTH);
     const elH = cardRef.current?.offsetHeight || 420;
     const pos = clampPosition(layoutRef.current.x, layoutRef.current.y, nextWidth, elH);
-    const next = { x: pos.x, y: pos.y, width: nextWidth };
+    const next: PlayerLayout = { x: pos.x, y: pos.y, width: nextWidth, videoOnly: false };
+    videoOnlyRef.current = false;
+    setVideoOnly(false);
     setLayout(next);
     saveLayout(next);
+  };
+
+  const toggleVideoOnly = () => {
+    if (!videoOnlyRef.current) {
+      const nextWidth = clampWidth(Math.max(layoutRef.current.width, Math.min(460, getMaxAllowedWidth())));
+      const estH = Math.round(nextWidth * (9 / 16)) + 44;
+      const pos = clampPosition(layoutRef.current.x, layoutRef.current.y, nextWidth, estH);
+      const next: PlayerLayout = { x: pos.x, y: pos.y, width: nextWidth, videoOnly: true };
+      videoOnlyRef.current = true;
+      setVideoOnly(true);
+      setLayout(next);
+      saveLayout(next);
+    } else {
+      const next: PlayerLayout = { ...layoutRef.current, videoOnly: false };
+      videoOnlyRef.current = false;
+      setVideoOnly(false);
+      setLayout(next);
+      saveLayout(next);
+    }
   };
 
   const handleResizeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -334,9 +374,12 @@ export function StudyMusicPlayer() {
     }
     e.preventDefault();
     const nextWidth = clampWidth(layoutRef.current.width + delta);
+    const nextVideoOnly = nextWidth >= AUTO_VIDEO_ONLY_WIDTH ? true : videoOnlyRef.current;
+    videoOnlyRef.current = nextVideoOnly;
+    setVideoOnly(nextVideoOnly);
     const elH = cardRef.current?.offsetHeight || 420;
     const pos = clampPosition(layoutRef.current.x, layoutRef.current.y, nextWidth, elH);
-    const next = { x: pos.x, y: pos.y, width: nextWidth };
+    const next: PlayerLayout = { x: pos.x, y: pos.y, width: nextWidth, videoOnly: nextVideoOnly };
     setLayout(next);
     saveLayout(next);
   };
@@ -617,39 +660,67 @@ export function StudyMusicPlayer() {
           <div
             onPointerDown={startMove}
             title="Kéo để di chuyển"
-            className="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-border bg-secondary/40 shrink-0 cursor-grab active:cursor-grabbing touch-none select-none"
+            className={cn(
+              "flex items-center justify-between gap-2 border-b border-border bg-secondary/40 shrink-0 cursor-grab active:cursor-grabbing touch-none select-none",
+              videoOnly ? "px-2.5 py-1.5" : "px-3 py-2.5"
+            )}
           >
             <div className="flex items-center gap-1.5 min-w-0">
               <GripVertical className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
-              <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
-                <Music className="w-3.5 h-3.5" aria-hidden="true" />
-              </div>
+              {!videoOnly && (
+                <div className="w-7 h-7 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0">
+                  <Music className="w-3.5 h-3.5" aria-hidden="true" />
+                </div>
+              )}
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-foreground truncate" title={activeTrack.title}>
                   {activeTrack.title}
                 </p>
-                <p className="text-[11px] text-muted-foreground truncate">
-                  {activeTrack.channel || "Nhạc ôn bài"}
-                </p>
+                {!videoOnly && (
+                  <p className="text-[11px] text-muted-foreground truncate">
+                    {activeTrack.channel || "Nhạc ôn bài"}
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
+              {!videoOnly && (
+                <button
+                  type="button"
+                  onClick={() => toggleSaveTrack(activeTrack)}
+                  aria-label={activeIsSaved ? "Bỏ lưu bài đang phát" : "Lưu bài đang phát"}
+                  title={activeIsSaved ? "Đã lưu vào danh sách" : "Lưu vào danh sách"}
+                  className={cn(
+                    "w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer",
+                    activeIsSaved
+                      ? "text-primary bg-primary/10"
+                      : "text-muted-foreground hover:text-foreground hover:bg-secondary"
+                  )}
+                >
+                  {activeIsSaved ? (
+                    <BookmarkCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => toggleSaveTrack(activeTrack)}
-                aria-label={activeIsSaved ? "Bỏ lưu bài đang phát" : "Lưu bài đang phát"}
-                title={activeIsSaved ? "Đã lưu vào danh sách" : "Lưu vào danh sách"}
+                onClick={toggleVideoOnly}
+                aria-pressed={videoOnly}
+                aria-label={videoOnly ? "Hiện tìm kiếm và danh sách" : "Chỉ hiện video"}
+                title={videoOnly ? "Hiện tìm kiếm & gợi ý" : "Chỉ hiện video (ẩn tìm kiếm & gợi ý)"}
                 className={cn(
                   "w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer",
-                  activeIsSaved
+                  videoOnly
                     ? "text-primary bg-primary/10"
                     : "text-muted-foreground hover:text-foreground hover:bg-secondary"
                 )}
               >
-                {activeIsSaved ? (
-                  <BookmarkCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                {videoOnly ? (
+                  <ListMusic className="w-3.5 h-3.5" aria-hidden="true" />
                 ) : (
-                  <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+                  <PictureInPicture2 className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
               </button>
               <button
@@ -674,11 +745,12 @@ export function StudyMusicPlayer() {
           </div>
 
           {/* Scrollable body prevents vertical clipping when enlarged */}
-          <div className="p-3 space-y-2.5 overflow-y-auto min-h-0">
+          <div className={cn("min-h-0", videoOnly ? "p-0" : "p-3 space-y-2.5 overflow-y-auto")}>
             {/* Persistent 16:9 YouTube iframe (locked ratio avoids distortion) */}
             <div
               className={cn(
-                "aspect-video w-full rounded-xl overflow-hidden border border-border bg-black shrink-0",
+                "aspect-video w-full overflow-hidden bg-black shrink-0",
+                videoOnly ? "rounded-none border-0" : "rounded-xl border border-border",
                 isInteracting && "pointer-events-none select-none"
               )}
             >
@@ -693,7 +765,7 @@ export function StudyMusicPlayer() {
               />
             </div>
 
-            {view === "expanded" && (
+            {view === "expanded" && !videoOnly && (
               <>
                 {/* Smart Search / Paste URL Form */}
                 <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
@@ -846,7 +918,12 @@ export function StudyMusicPlayer() {
                 onDoubleClick={resetWidth}
                 onKeyDown={handleResizeKeyDown}
                 title="Kéo để phóng to/thu nhỏ (nhấp đúp để đặt lại)"
-                className="absolute bottom-0 right-0 w-5 h-5 flex items-end justify-end p-0.5 cursor-nwse-resize touch-none text-muted-foreground/70 hover:text-primary transition-colors z-10"
+                className={cn(
+                  "absolute bottom-0 right-0 w-5 h-5 flex items-end justify-end p-0.5 cursor-nwse-resize touch-none transition-colors z-10",
+                  videoOnly
+                    ? "bg-card/85 border-t border-l border-border rounded-tl-lg text-foreground hover:text-primary"
+                    : "text-muted-foreground/70 hover:text-primary"
+                )}
               >
                 <svg className="w-3 h-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
                   <path d="M10.5 3.5L3.5 10.5" />

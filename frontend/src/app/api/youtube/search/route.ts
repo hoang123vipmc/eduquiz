@@ -166,6 +166,14 @@ export async function GET(request: NextRequest) {
             "YouTube Data API v3 chưa được bật trên Google Cloud cho key này.",
         });
       }
+      if (reason === "forbidden" || /permission denied/i.test(errMsg)) {
+        return NextResponse.json({
+          success: false,
+          code: "API_FORBIDDEN",
+          message:
+            "API key bị Google Cloud từ chối (403 Permission denied). Hãy kiểm tra đã Enable 'YouTube Data API v3' và bỏ/thêm nó vào mục API restrictions của key.",
+        });
+      }
       if (/referer|ipRefererBlocked|blocked/i.test(reason) || /referer|blocked/i.test(errMsg)) {
         return NextResponse.json({
           success: false,
