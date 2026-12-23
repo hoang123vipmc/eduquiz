@@ -51,7 +51,6 @@ const MAX_SAVED_TRACKS = 15;
 const DEFAULT_WIDTH = 348;
 const MIN_WIDTH = 280;
 const MAX_WIDTH = 760;
-const AUTO_VIDEO_ONLY_WIDTH = 400;
 const EDGE_MARGIN = 12;
 
 function getMaxAllowedWidth(): number {
@@ -160,6 +159,8 @@ export function StudyMusicPlayer() {
   const [layout, setLayout] = useState<PlayerLayout>({ x: 16, y: 120, width: DEFAULT_WIDTH });
   const [videoOnly, setVideoOnly] = useState(false);
   const [isInteracting, setIsInteracting] = useState(false);
+  const [isMinimizing, setIsMinimizing] = useState(false);
+  const [isMorphing, setIsMorphing] = useState(false);
   const [maxAllowedWidth, setMaxAllowedWidth] = useState<number>(MAX_WIDTH);
 
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -167,6 +168,66 @@ export function StudyMusicPlayer() {
   const dragRef = useRef<DragTarget | null>(null);
   const layoutRef = useRef<PlayerLayout>(layout);
   const videoOnlyRef = useRef<boolean>(videoOnly);
+  const minimizeTimerRef = useRef<number | null>(null);
+  const morphTimerRef = useRef<number | null>(null);
+
+  const clearMinimizeTimer = useCallback(() => {
+    if (minimizeTimerRef.current !== null) {
+      window.clearTimeout(minimizeTimerRef.current);
+      minimizeTimerRef.current = null;
+    }
+    setIsMinimizing(false);
+  }, []);
+
+  const clearMorphTimer = useCallback(() => {
+    if (morphTimerRef.current !== null) {
+      window.clearTimeout(morphTimerRef.current);
+      morphTimerRef.current = null;
+    }
+    setIsMorphing(false);
+  }, []);
+
+  const triggerMorph = useCallback(() => {
+    if (morphTimerRef.current !== null) {
+      window.clearTimeout(morphTimerRef.current);
+    }
+    setIsMorphing(true);
+    morphTimerRef.current = window.setTimeout(() => {
+      morphTimerRef.current = null;
+      setIsMorphing(false);
+    }, 260);
+  }, []);
+
+  const handleMinimize = useCallback(() => {
+    if (view !== "expanded" || minimizeTimerRef.current !== null) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      setView("minimized");
+      return;
+    }
+    setIsMinimizing(true);
+    minimizeTimerRef.current = window.setTimeout(() => {
+      minimizeTimerRef.current = null;
+      setIsMinimizing(false);
+      setView("minimized");
+    }, 190);
+  }, [view]);
+
+  const handleExpand = useCallback(() => {
+    clearMinimizeTimer();
+    setView("expanded");
+  }, [clearMinimizeTimer]);
+
+  const handleClose = useCallback(() => {
+    clearMinimizeTimer();
+    setView("closed");
+  }, [clearMinimizeTimer]);
+
+  useEffect(() => {
+    return () => {
+      if (minimizeTimerRef.current !== null) window.clearTimeout(minimizeTimerRef.current);
+      if (morphTimerRef.current !== null) window.clearTimeout(morphTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     layoutRef.current = layout;
@@ -197,7 +258,7 @@ export function StudyMusicPlayer() {
       if (nextWidth === prev.width && nextPos.x === prev.x && nextPos.y === prev.y) {
         return prev;
       }
-      return { x: nextPos.x, y: nextPos.y, width: nextWidth };
+      return { ...prev, x: nextPos.x, y: nextPos.y, width: nextWidth };
     });
   }, [view]);
 
@@ -214,12 +275,12 @@ export function StudyMusicPlayer() {
     if (view !== "expanded") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setView("minimized");
+        handleMinimize();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [view]);
+  }, [view, handleMinimize]);
 
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
@@ -244,11 +305,7 @@ export function StudyMusicPlayer() {
         const dx = e.clientX - drag.startX;
         const maxW = Math.min(MAX_WIDTH, window.innerWidth - layoutRef.current.x - EDGE_MARGIN);
         const nextWidth = Math.round(Math.min(Math.max(MIN_WIDTH, maxW), Math.max(MIN_WIDTH, drag.origWidth + dx)));
-        if (nextWidth >= AUTO_VIDEO_ONLY_WIDTH && !videoOnlyRef.current) {
-          videoOnlyRef.current = true;
-          setVideoOnly(true);
-        }
-        setLayout((prev) => ({ ...prev, width: nextWidth, videoOnly: videoOnlyRef.current }));
+        setLayout((prev) => ({ ...prev, width: nextWidth }));
         return;
       }
 
@@ -259,13 +316,9 @@ export function StudyMusicPlayer() {
         const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy * (16 / 9);
         const maxW = Math.min(MAX_WIDTH, window.innerWidth - layoutRef.current.x - EDGE_MARGIN);
         const nextWidth = Math.round(Math.min(Math.max(MIN_WIDTH, maxW), Math.max(MIN_WIDTH, drag.origWidth + delta)));
-        if (nextWidth >= AUTO_VIDEO_ONLY_WIDTH && !videoOnlyRef.current) {
-          videoOnlyRef.current = true;
-          setVideoOnly(true);
-        }
         const currentH = cardRef.current?.offsetHeight || 400;
         const nextY = Math.max(EDGE_MARGIN, drag.origBottom - currentH);
-        setLayout((prev) => ({ ...prev, width: nextWidth, y: nextY, videoOnly: videoOnlyRef.current }));
+        setLayout((prev) => ({ ...prev, width: nextWidth, y: nextY }));
       }
     };
 
@@ -293,6 +346,7 @@ export function StudyMusicPlayer() {
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button, input, a")) return;
     e.preventDefault();
+    clearMorphTimer();
     dragRef.current = {
       kind: "move",
       startX: e.clientX,
@@ -308,6 +362,7 @@ export function StudyMusicPlayer() {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    clearMorphTimer();
     dragRef.current = {
       kind: "resize-br",
       startX: e.clientX,
@@ -320,6 +375,7 @@ export function StudyMusicPlayer() {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    clearMorphTimer();
     const rect = cardRef.current?.getBoundingClientRect();
     dragRef.current = {
       kind: "resize-tr",
@@ -338,6 +394,7 @@ export function StudyMusicPlayer() {
     const next: PlayerLayout = { x: pos.x, y: pos.y, width: nextWidth, videoOnly: false };
     videoOnlyRef.current = false;
     setVideoOnly(false);
+    triggerMorph();
     setLayout(next);
     saveLayout(next);
   };
@@ -350,12 +407,14 @@ export function StudyMusicPlayer() {
       const next: PlayerLayout = { x: pos.x, y: pos.y, width: nextWidth, videoOnly: true };
       videoOnlyRef.current = true;
       setVideoOnly(true);
+      triggerMorph();
       setLayout(next);
       saveLayout(next);
     } else {
       const next: PlayerLayout = { ...layoutRef.current, videoOnly: false };
       videoOnlyRef.current = false;
       setVideoOnly(false);
+      triggerMorph();
       setLayout(next);
       saveLayout(next);
     }
@@ -374,12 +433,14 @@ export function StudyMusicPlayer() {
     }
     e.preventDefault();
     const nextWidth = clampWidth(layoutRef.current.width + delta);
-    const nextVideoOnly = nextWidth >= AUTO_VIDEO_ONLY_WIDTH ? true : videoOnlyRef.current;
-    videoOnlyRef.current = nextVideoOnly;
-    setVideoOnly(nextVideoOnly);
     const elH = cardRef.current?.offsetHeight || 420;
     const pos = clampPosition(layoutRef.current.x, layoutRef.current.y, nextWidth, elH);
-    const next: PlayerLayout = { x: pos.x, y: pos.y, width: nextWidth, videoOnly: nextVideoOnly };
+    const next: PlayerLayout = {
+      x: pos.x,
+      y: pos.y,
+      width: nextWidth,
+      videoOnly: videoOnlyRef.current,
+    };
     setLayout(next);
     saveLayout(next);
   };
@@ -396,7 +457,7 @@ export function StudyMusicPlayer() {
   const playTrack = (track: YouTubeTrack) => {
     persistTrack(track);
     setFeedback(null);
-    if (view === "closed") setView("expanded");
+    if (view === "closed") handleExpand();
   };
 
   const isTrackSaved = (trackId: string) => savedTracks.some((t) => t.id === trackId);
@@ -587,9 +648,9 @@ export function StudyMusicPlayer() {
         <div className="fixed bottom-20 lg:bottom-4 left-4 z-[60]">
           <button
             type="button"
-            onClick={() => setView("expanded")}
+            onClick={handleExpand}
             aria-label="Mở trình phát nhạc YouTube ôn bài"
-            className="liquid-glass-surface inline-flex items-center gap-2 h-10 px-4 rounded-full text-foreground text-xs font-semibold hover:brightness-105 transition-[filter,opacity] duration-200 cursor-pointer whitespace-nowrap"
+            className="liquid-glass-surface animate-liquid-pill-in motion-reduce:animate-none inline-flex items-center gap-2 h-10 px-4 rounded-full text-foreground text-xs font-semibold hover:brightness-105 transition-[filter,opacity] duration-200 cursor-pointer whitespace-nowrap"
           >
             <Music className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
             <span>Nhạc ôn bài</span>
@@ -603,7 +664,7 @@ export function StudyMusicPlayer() {
           ref={pillRef}
           onPointerDown={startMove}
           style={{ left: `${layout.x}px`, top: `${layout.y}px` }}
-          className="liquid-glass-surface fixed z-[60] inline-flex items-center gap-1.5 h-10 pl-2 pr-1.5 rounded-full max-w-[calc(100vw-24px)] cursor-grab active:cursor-grabbing touch-none select-none"
+          className="liquid-glass-surface animate-liquid-pill-in motion-reduce:animate-none fixed z-[60] inline-flex items-center gap-1.5 h-10 pl-2 pr-1.5 rounded-full max-w-[calc(100vw-24px)] cursor-grab active:cursor-grabbing touch-none select-none"
         >
           <GripVertical className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
           <span
@@ -619,7 +680,7 @@ export function StudyMusicPlayer() {
           </span>
           <button
             type="button"
-            onClick={() => setView("expanded")}
+            onClick={handleExpand}
             aria-label="Mở rộng trình phát nhạc"
             title="Mở rộng"
             className="w-7 h-7 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/10 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
@@ -628,7 +689,7 @@ export function StudyMusicPlayer() {
           </button>
           <button
             type="button"
-            onClick={() => setView("closed")}
+            onClick={handleClose}
             aria-label="Tắt hẳn trình phát nhạc"
             title="Tắt hẳn"
             className="w-7 h-7 rounded-full hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors cursor-pointer shrink-0"
@@ -653,7 +714,16 @@ export function StudyMusicPlayer() {
             "fixed z-[60] rounded-[22px] overflow-hidden flex flex-col",
             view === "minimized"
               ? "-left-[9999px] top-0 w-[200px] opacity-0 pointer-events-none"
-              : "liquid-glass-surface max-h-[calc(100dvh-24px)] animate-scale-in motion-reduce:animate-none"
+              : cn(
+                  "liquid-glass-surface max-h-[calc(100dvh-24px)]",
+                  isMinimizing
+                    ? "animate-liquid-collapse-out pointer-events-none"
+                    : "animate-liquid-pop-in motion-reduce:animate-none",
+                  isMorphing &&
+                    !isInteracting &&
+                    !isMinimizing &&
+                    "transition-[width,left,top] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                )
           )}
         >
           {view === "expanded" && (
@@ -731,7 +801,7 @@ export function StudyMusicPlayer() {
               </button>
               <button
                 type="button"
-                onClick={() => setView("minimized")}
+                onClick={handleMinimize}
                 aria-label="Thu gọn và phát nền"
                 title="Thu gọn (vẫn phát nền)"
                 className="w-7 h-7 rounded-lg hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
@@ -740,7 +810,7 @@ export function StudyMusicPlayer() {
               </button>
               <button
                 type="button"
-                onClick={() => setView("closed")}
+                onClick={handleClose}
                 aria-label="Tắt hẳn trình phát nhạc"
                 title="Tắt hẳn"
                 className="w-7 h-7 rounded-lg hover:bg-destructive/10 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
@@ -772,7 +842,7 @@ export function StudyMusicPlayer() {
             </div>
 
             {view === "expanded" && !videoOnly && (
-              <>
+              <div className="space-y-2.5 animate-liquid-controls-in motion-reduce:animate-none">
                 {/* Smart Search / Paste URL Form */}
                 <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
                   <div className="relative flex-1 min-w-0">
@@ -899,7 +969,7 @@ export function StudyMusicPlayer() {
                 <p className="text-[11px] text-muted-foreground leading-snug pr-4">
                   Kéo thanh tiêu đề để di chuyển; kéo góc phải để chỉnh cỡ (tỷ lệ 16:9).
                 </p>
-              </>
+              </div>
             )}
           </div>
 
