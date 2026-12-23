@@ -43,11 +43,10 @@ export function parseQuizText(text: string): ParsedQuestion[] {
     }
 
     // Nhận diện ảnh inline trong dòng: Câu 1: Sơ đồ lớp [IMAGE: url]
+    let inlineImageUrl: string | null = null;
     const inlineImgMatch = line.match(/\[(?:IMAGE|Ảnh|image)\s*[:：]\s*(https?:\/\/[^\]\s]+)\]/i);
     if (inlineImgMatch) {
-      if (currentQuestion) {
-        currentQuestion.questionImage = inlineImgMatch[1];
-      }
+      inlineImageUrl = inlineImgMatch[1];
       line = line.replace(/\[(?:IMAGE|Ảnh|image)\s*[:：]\s*https?:\/\/[^\]\s]+\]/i, '').trim();
     }
 
@@ -72,11 +71,15 @@ export function parseQuizText(text: string): ParsedQuestion[] {
       }
       currentQuestion = {
         questionText: line,
-        questionImage: null,
+        questionImage: inlineImageUrl,
         options: []
       };
       expectingNewQuestion = false;
       continue;
+    }
+
+    if (inlineImageUrl && currentQuestion && !currentQuestion.questionImage) {
+      currentQuestion.questionImage = inlineImageUrl;
     }
 
     let isCorrectOption = line.startsWith('*');
