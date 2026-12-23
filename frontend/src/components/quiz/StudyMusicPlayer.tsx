@@ -506,8 +506,8 @@ export function StudyMusicPlayer() {
               className={cn(
                 "flex items-center gap-2 p-1.5 rounded-xl border transition-colors duration-200",
                 isActive
-                  ? "bg-primary/10 border-primary/35"
-                  : "bg-secondary/40 border-border/70 hover:border-primary/35"
+                  ? "bg-primary/15 border-primary/40"
+                  : "bg-white/45 dark:bg-white/[0.05] border-white/55 dark:border-white/10 hover:bg-white/70 dark:hover:bg-white/[0.1] hover:border-primary/35"
               )}
             >
               <button
@@ -589,7 +589,7 @@ export function StudyMusicPlayer() {
             type="button"
             onClick={() => setView("expanded")}
             aria-label="Mở trình phát nhạc YouTube ôn bài"
-            className="inline-flex items-center gap-2 h-10 px-4 rounded-full bg-card border border-border hover:border-primary/50 text-foreground text-xs font-semibold shadow-lg transition-colors duration-200 cursor-pointer whitespace-nowrap"
+            className="liquid-glass-surface inline-flex items-center gap-2 h-10 px-4 rounded-full text-foreground text-xs font-semibold hover:brightness-105 transition-[filter,opacity] duration-200 cursor-pointer whitespace-nowrap"
           >
             <Music className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
             <span>Nhạc ôn bài</span>
@@ -603,7 +603,7 @@ export function StudyMusicPlayer() {
           ref={pillRef}
           onPointerDown={startMove}
           style={{ left: `${layout.x}px`, top: `${layout.y}px` }}
-          className="fixed z-[60] inline-flex items-center gap-1.5 h-10 pl-2 pr-1.5 rounded-full bg-card border border-border shadow-lg max-w-[calc(100vw-24px)] cursor-grab active:cursor-grabbing touch-none select-none"
+          className="liquid-glass-surface fixed z-[60] inline-flex items-center gap-1.5 h-10 pl-2 pr-1.5 rounded-full max-w-[calc(100vw-24px)] cursor-grab active:cursor-grabbing touch-none select-none"
         >
           <GripVertical className="w-3.5 h-3.5 text-muted-foreground shrink-0" aria-hidden="true" />
           <span
@@ -622,7 +622,7 @@ export function StudyMusicPlayer() {
             onClick={() => setView("expanded")}
             aria-label="Mở rộng trình phát nhạc"
             title="Mở rộng"
-            className="w-7 h-7 rounded-full hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
+            className="w-7 h-7 rounded-full hover:bg-black/[0.06] dark:hover:bg-white/10 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
           >
             <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
@@ -650,18 +650,24 @@ export function StudyMusicPlayer() {
               : undefined
           }
           className={cn(
-            "fixed z-[60] rounded-2xl bg-card border border-border shadow-2xl overflow-hidden flex flex-col",
+            "fixed z-[60] rounded-[22px] overflow-hidden flex flex-col",
             view === "minimized"
               ? "-left-[9999px] top-0 w-[200px] opacity-0 pointer-events-none"
-              : "max-h-[calc(100dvh-24px)] animate-scale-in motion-reduce:animate-none"
+              : "liquid-glass-surface max-h-[calc(100dvh-24px)] animate-scale-in motion-reduce:animate-none"
           )}
         >
+          {view === "expanded" && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-white/95 dark:via-white/35 to-transparent z-20"
+            />
+          )}
           {/* Draggable Header */}
           <div
             onPointerDown={startMove}
             title="Kéo để di chuyển"
             className={cn(
-              "flex items-center justify-between gap-2 border-b border-border bg-secondary/40 shrink-0 cursor-grab active:cursor-grabbing touch-none select-none",
+              "flex items-center justify-between gap-2 border-b border-black/[0.07] dark:border-white/10 bg-white/25 dark:bg-white/[0.04] shrink-0 cursor-grab active:cursor-grabbing touch-none select-none",
               videoOnly ? "px-2.5 py-1.5" : "px-3 py-2.5"
             )}
           >
@@ -780,7 +786,7 @@ export function StudyMusicPlayer() {
                       onChange={(e) => setQueryInput(e.target.value)}
                       placeholder="Tìm nhạc YouTube hoặc dán link..."
                       aria-label="Tìm kiếm nhạc YouTube hoặc dán đường dẫn"
-                      className="w-full h-9 pl-8 pr-2.5 rounded-xl bg-background border border-border text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary transition-colors"
+                      className="w-full h-9 pl-8 pr-2.5 rounded-xl bg-white/55 dark:bg-black/30 backdrop-blur-md border border-white/70 dark:border-white/15 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:bg-white/80 dark:focus:bg-black/45 focus:border-primary/60 transition-colors"
                     />
                   </div>
                   <button
@@ -800,10 +806,10 @@ export function StudyMusicPlayer() {
                   <div
                     role="status"
                     className={cn(
-                      "rounded-xl border px-2.5 py-2 text-[11px] leading-relaxed space-y-1",
+                      "rounded-xl border backdrop-blur-md px-2.5 py-2 text-[11px] leading-relaxed space-y-1",
                       feedback.isError
                         ? "bg-destructive/10 border-destructive/25 text-destructive"
-                        : "bg-secondary/60 border-border text-muted-foreground"
+                        : "bg-white/45 dark:bg-white/[0.06] border-white/55 dark:border-white/10 text-muted-foreground"
                     )}
                   >
                     <p>{feedback.message}</p>
@@ -825,7 +831,7 @@ export function StudyMusicPlayer() {
 
                 {/* Compact Tabs */}
                 <div
-                  className="inline-flex items-center gap-1 p-1 rounded-xl bg-secondary border border-border/70 w-full"
+                  className="inline-flex items-center gap-1 p-1 rounded-xl bg-black/[0.05] dark:bg-white/[0.07] border border-white/40 dark:border-white/10 w-full"
                   role="tablist"
                   aria-label="Danh sách nhạc ôn bài"
                 >
@@ -837,7 +843,7 @@ export function StudyMusicPlayer() {
                     className={cn(
                       "flex-1 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap",
                       activeTab === "presets"
-                        ? "bg-card text-foreground border border-border/70 shadow-2xs"
+                        ? "bg-white/80 dark:bg-white/15 text-foreground border border-white/70 dark:border-white/15 shadow-xs"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -851,7 +857,7 @@ export function StudyMusicPlayer() {
                     className={cn(
                       "flex-1 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap",
                       activeTab === "saved"
-                        ? "bg-card text-foreground border border-border/70 shadow-2xs"
+                        ? "bg-white/80 dark:bg-white/15 text-foreground border border-white/70 dark:border-white/15 shadow-xs"
                         : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -866,7 +872,7 @@ export function StudyMusicPlayer() {
                       className={cn(
                         "flex-1 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap",
                         activeTab === "results"
-                          ? "bg-card text-foreground border border-border/70 shadow-2xs"
+                          ? "bg-white/80 dark:bg-white/15 text-foreground border border-white/70 dark:border-white/15 shadow-xs"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -921,7 +927,7 @@ export function StudyMusicPlayer() {
                 className={cn(
                   "absolute bottom-0 right-0 w-5 h-5 flex items-end justify-end p-0.5 cursor-nwse-resize touch-none transition-colors z-10",
                   videoOnly
-                    ? "bg-card/85 border-t border-l border-border rounded-tl-lg text-foreground hover:text-primary"
+                    ? "bg-white/70 dark:bg-zinc-900/70 backdrop-blur-md border-t border-l border-white/60 dark:border-white/15 rounded-tl-lg text-foreground hover:text-primary"
                     : "text-muted-foreground/70 hover:text-primary"
                 )}
               >
