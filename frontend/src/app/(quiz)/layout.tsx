@@ -11,6 +11,11 @@ const StudyMusicPlayer = dynamic(
   { ssr: false }
 );
 
+const ExamClockCountdown = dynamic(
+  () => import("@/components/common/ExamClockCountdown").then((mod) => mod.ExamClockCountdown),
+  { ssr: false }
+);
+
 export default function QuizLayout({
   children,
 }: {
@@ -49,6 +54,7 @@ export default function QuizLayout({
       {/* Không có sidebar/topbar chuẩn để focus vào việc làm bài */}
       {children}
       {showStudyMusic && <StudyMusicPlayer />}
+      {showStudyMusic && <ExamClockCountdown variant="floating" />}
     </div>
   );
 }

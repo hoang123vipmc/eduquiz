@@ -7,6 +7,7 @@ import { useAuthStore } from "@/store/authStore";
 import { useTheme } from "next-themes";
 import { Search, X, Menu, Sun, Moon } from "lucide-react";
 import { NotificationDropdown } from "./NotificationDropdown";
+import { ExamClockCountdown } from "@/components/common/ExamClockCountdown";
 
 interface TopbarProps {
   onOpenMobile?: () => void;
@@ -129,6 +130,8 @@ export function Topbar({ onOpenMobile }: TopbarProps) {
         >
           <Search className="w-4 h-4" aria-hidden="true" />
         </button>
+
+        <ExamClockCountdown variant="topbar" />
 
         {mounted && (
           <button

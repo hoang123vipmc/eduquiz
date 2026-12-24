@@ -20,6 +20,7 @@ import {
   X,
   Share2,
   Calendar,
+  Image as ImageIcon,
 } from "lucide-react";
 
 import { QuizSettingsModal, QuizConfig } from "@/components/quiz/QuizSettingsModal";
@@ -101,6 +102,7 @@ export default function MyQuizzesPage() {
   const [selectedQuiz, setSelectedQuiz] = useState<ManagedQuiz | null>(null);
   const [printingQuiz, setPrintingQuiz] = useState<ManagedQuiz | null>(null);
   const [editingQuiz, setEditingQuiz] = useState<ManagedQuiz | null>(null);
+  const [editInitialTab, setEditInitialTab] = useState<"questions" | "info">("questions");
   const [copiedQuizId, setCopiedQuizId] = useState<number | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
 
@@ -662,7 +664,22 @@ export default function MyQuizzesPage() {
                       <div className="absolute top-2.5 right-2.5 flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => setEditingQuiz(quiz)}
+                          onClick={() => {
+                            setEditInitialTab("info");
+                            setEditingQuiz(quiz);
+                          }}
+                          className="p-1.5 bg-card/95 hover:bg-primary text-foreground hover:text-primary-foreground border border-border rounded-lg transition-colors duration-200 cursor-pointer"
+                          aria-label={`Đổi ảnh nền bộ đề ${quiz.title}`}
+                          title="Đổi ảnh nền & thông tin bộ đề"
+                        >
+                          <ImageIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditInitialTab("questions");
+                            setEditingQuiz(quiz);
+                          }}
                           className="p-1.5 bg-card/95 hover:bg-primary text-foreground hover:text-primary-foreground border border-border rounded-lg transition-colors duration-200 cursor-pointer"
                           aria-label={`Chỉnh sửa đề thi ${quiz.title}`}
                           title="Chỉnh sửa câu hỏi & thông tin"
@@ -874,8 +891,12 @@ export default function MyQuizzesPage() {
       <EditQuizModal
         isOpen={!!editingQuiz}
         quiz={editingQuiz}
+        initialTab={editInitialTab}
         onClose={() => setEditingQuiz(null)}
-        onSuccess={() => fetchQuizzes(adminViewAll)}
+        onSuccess={() => {
+          clearMyQuizzesCache();
+          fetchQuizzes(adminViewAll);
+        }}
       />
 
       {copiedQuizId && (

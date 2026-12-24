@@ -7,6 +7,12 @@ import { getSafeRedirectPath } from "../src/lib/safeRedirect.ts";
 import { normalizeAiMarkdown } from "../src/lib/aiMarkdown.ts";
 import { formatQuizDuration, formatQuizUploadDate } from "../src/lib/utils/time.ts";
 import { parseYouTubeInput } from "../src/lib/youtube.ts";
+import {
+  formatCountdown,
+  parseVietnameseExamDate,
+  pickNearestUpcomingExam,
+  shouldTriggerExamAlert,
+} from "../src/lib/examCountdown.ts";
 
 describe("parseQuizText", () => {
   it("parses numbered questions with asterisk correct answer", () => {
@@ -169,5 +175,53 @@ describe("youtube utils", () => {
     assert.equal(parseYouTubeInput("javascript:alert(1)"), null);
     assert.equal(parseYouTubeInput("lofi study music"), null);
     assert.equal(parseYouTubeInput(""), null);
+  });
+});
+
+describe("examCountdown utils", () => {
+  it("parses DD/MM/YYYY and YYYY-MM-DD Vietnamese exam times into UTC+7 timestamps", () => {
+    const dmy = parseVietnameseExamDate("25/12/2026", "08h30");
+    assert.equal(dmy, Date.UTC(2026, 11, 25, 1, 30, 0));
+
+    const ymd = parseVietnameseExamDate("2026-12-25", "14:15");
+    assert.equal(ymd, Date.UTC(2026, 11, 25, 7, 15, 0));
+
+    assert.equal(parseVietnameseExamDate("32/12/2026", "08:00"), null);
+    assert.equal(parseVietnameseExamDate("invalid", "08:00"), null);
+  });
+
+  it("picks the nearest upcoming exam across HUBT and custom schedules", () => {
+    const now = Date.UTC(2026, 11, 25, 0, 0, 0); // 07:00 VN
+    const hubt = [
+      { subject: "Mạng máy tính", date: "24/12/2026", time: "08h00" },
+      { subject: "Java Di Động", date: "25/12/2026", time: "13h30", room: "A302" },
+    ];
+    const custom = [
+      { subject: "Ôn nhóm GTSS", date: "2026-12-25", time: "09:00", note: "Mang laptop" },
+    ];
+
+    const picked = pickNearestUpcomingExam(hubt, custom, now);
+    assert.equal(picked?.subject, "Ôn nhóm GTSS");
+    assert.equal(picked?.sourceLabel, "Lịch tự thêm");
+    assert.equal(picked?.scheduleNote, "Mang laptop");
+  });
+
+  it("formats countdown durations and triggers alerts cleanly", () => {
+    const underHour = formatCountdown(29 * 60_000 + 30_000);
+    assert.equal(underHour.isPast, false);
+    assert.equal(underHour.remainingMinutes, 30);
+    assert.equal(underHour.compactText, "29p 30s");
+
+    const multiDay = formatCountdown(2 * 86_400_000 + 4 * 3_600_000 + 15 * 60_000 + 8_000);
+    assert.equal(multiDay.compactText, "2n 04:15:08");
+
+    const past = formatCountdown(-1000);
+    assert.equal(past.isPast, true);
+    assert.equal(past.compactText, "Đã đến giờ thi");
+
+    assert.equal(shouldTriggerExamAlert(29 * 60_000, 30, null, "exam1:30"), true);
+    assert.equal(shouldTriggerExamAlert(31 * 60_000, 30, null, "exam1:30"), false);
+    assert.equal(shouldTriggerExamAlert(20 * 60_000, 30, "exam1:30", "exam1:30"), false);
+    assert.equal(shouldTriggerExamAlert(10 * 60_000, 0, null, "exam1:0"), false);
   });
 });

@@ -18,12 +18,22 @@ import {
   VolumeX,
   Headphones,
   Lightbulb,
+  Clock,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useTheme } from "next-themes";
 import api from "@/lib/axios";
 import { cn } from "@/lib/utils";
 import { soundManager } from "@/lib/soundEffects";
+import {
+  DEFAULT_EXAM_COUNTDOWN_CONFIG,
+  EXAM_COUNTDOWN_EVENT,
+  ExamCountdownConfig,
+  readExamCountdownConfig,
+  saveExamCountdownConfig,
+} from "@/lib/examCountdown";
 
 export default function SettingsPage() {
   const { user, updateUser } = useAuthStore();
@@ -33,6 +43,22 @@ export default function SettingsPage() {
     "account"
   );
   const [soundEnabled, setSoundEnabled] = useState(soundManager.isEnabled());
+  const [clockConfig, setClockConfig] = useState<ExamCountdownConfig>(
+    DEFAULT_EXAM_COUNTDOWN_CONFIG
+  );
+
+  React.useEffect(() => {
+    const sync = () => setClockConfig(readExamCountdownConfig());
+    sync();
+    window.addEventListener(EXAM_COUNTDOWN_EVENT, sync);
+    return () => window.removeEventListener(EXAM_COUNTDOWN_EVENT, sync);
+  }, []);
+
+  const updateClockConfig = (patch: Partial<ExamCountdownConfig>) => {
+    const next = { ...readExamCountdownConfig(), ...patch };
+    setClockConfig(next);
+    saveExamCountdownConfig(next);
+  };
 
   // Account Form
   const [name, setName] = useState(user?.name || "");
@@ -694,6 +720,100 @@ export default function SettingsPage() {
                       )}
                     />
                   </button>
+                </div>
+              </div>
+
+              {/* Exam Clock & Countdown Preference */}
+              <div className="mt-7 pt-6 border-t border-border/70">
+                <h3 className="text-sm font-bold text-foreground mb-1 flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                  <span>Đồng hồ thời gian thực &amp; Đếm ngược giờ thi</span>
+                </h3>
+                <p className="text-xs text-muted-foreground mb-4">
+                  Hiển thị đồng hồ thực, đếm ngược tới giờ thi kèm ghi chú nhắc nhở (báo trước 30 phút). Có thể ẩn gọn hoặc tắt hẳn.
+                </p>
+                <div className="space-y-3 max-w-xl">
+                  <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-secondary/35 border border-border">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className="w-10 h-10 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0"
+                        aria-hidden="true"
+                      >
+                        <Clock className="w-5 h-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className="text-sm font-semibold text-foreground block truncate">
+                          Bật tính năng đồng hồ &amp; đếm ngược
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {clockConfig.enabled ? "Đang bật" : "Đã tắt hẳn"}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={clockConfig.enabled}
+                      aria-label="Bật hoặc tắt tính năng đồng hồ và đếm ngược giờ thi"
+                      onClick={() => updateClockConfig({ enabled: !clockConfig.enabled })}
+                      className={cn(
+                        "w-12 h-6 rounded-full transition-colors duration-200 relative cursor-pointer shrink-0",
+                        clockConfig.enabled ? "bg-primary" : "bg-border"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "block w-5 h-5 rounded-full bg-white transition-transform duration-200 shadow-xs absolute top-0.5 left-0.5",
+                          clockConfig.enabled ? "translate-x-6" : "translate-x-0"
+                        )}
+                      />
+                    </button>
+                  </div>
+
+                  {clockConfig.enabled && (
+                    <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-secondary/20 border border-border">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className="w-10 h-10 rounded-lg bg-secondary text-foreground border border-border flex items-center justify-center shrink-0"
+                          aria-hidden="true"
+                        >
+                          {clockConfig.hidden ? (
+                            <EyeOff className="w-5 h-5 text-muted-foreground" />
+                          ) : (
+                            <Eye className="w-5 h-5 text-primary" />
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <span className="text-sm font-semibold text-foreground block truncate">
+                            Hiển thị trên thanh công cụ
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {clockConfig.hidden
+                              ? "Đang ẩn gọn thành biểu tượng đồng hồ"
+                              : "Đang hiển thị đầy đủ giờ thực & đếm ngược"}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={!clockConfig.hidden}
+                        aria-label="Hiển thị hoặc ẩn gọn đồng hồ trên thanh công cụ"
+                        onClick={() => updateClockConfig({ hidden: !clockConfig.hidden })}
+                        className={cn(
+                          "w-12 h-6 rounded-full transition-colors duration-200 relative cursor-pointer shrink-0",
+                          !clockConfig.hidden ? "bg-primary" : "bg-border"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "block w-5 h-5 rounded-full bg-white transition-transform duration-200 shadow-xs absolute top-0.5 left-0.5",
+                            !clockConfig.hidden ? "translate-x-6" : "translate-x-0"
+                          )}
+                        />
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

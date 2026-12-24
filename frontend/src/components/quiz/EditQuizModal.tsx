@@ -69,6 +69,7 @@ interface Category {
 interface EditQuizModalProps {
   isOpen: boolean;
   quiz: QuizMeta | null;
+  initialTab?: "questions" | "info";
   onClose: () => void;
   onSuccess?: () => void;
   onUpdated?: () => void;
@@ -588,8 +589,8 @@ function QuestionRow({ question, index, onSave, onDelete }: QuestionRowProps) {
   );
 }
 
-export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: EditQuizModalProps) {
-  const [activeTab, setActiveTab] = useState<"info" | "questions">("questions");
+export function EditQuizModal({ isOpen, quiz, initialTab = "questions", onClose, onSuccess, onUpdated }: EditQuizModalProps) {
+  const [activeTab, setActiveTab] = useState<"info" | "questions">(initialTab);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loadingQuestions, setLoadingQuestions] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -600,6 +601,10 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
   const [savingMeta, setSavingMeta] = useState(false);
   const [metaError, setMetaError] = useState("");
   const [metaSaved, setMetaSaved] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [coverLocalPreview, setCoverLocalPreview] = useState<string | null>(null);
+  const [coverError, setCoverError] = useState("");
+  const coverFileInputRef = useRef<HTMLInputElement | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [savingTitle, setSavingTitle] = useState(false);
@@ -613,6 +618,12 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
   const [newLocalPreview, setNewLocalPreview] = useState<string | null>(null);
   const newFileInputRef = useRef<HTMLInputElement | null>(null);
   const [qSearch, setQSearch] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (coverLocalPreview) URL.revokeObjectURL(coverLocalPreview);
+    };
+  }, [coverLocalPreview]);
 
   useEffect(() => {
     return () => {
@@ -688,7 +699,48 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
     }
   };
 
+  const handleUploadCoverImage = async (file: File) => {
+    if (!file || !file.type.startsWith("image/")) {
+      setCoverError("Vui lòng chọn file ảnh hợp lệ (JPEG, PNG, WebP hoặc GIF).");
+      return;
+    }
+    const previewUrl = URL.createObjectURL(file);
+    setCoverLocalPreview(previewUrl);
+    setUploadingCover(true);
+    setCoverError("");
+    try {
+      const uploadedUrl = await uploadQuestionImageFile(file);
+      setMetaDraft((d) => (d ? { ...d, cover_image: uploadedUrl } : d));
+    } catch (err: unknown) {
+      const e = err as { response?: { data?: { message?: string } }; message?: string };
+      setCoverError(
+        e?.response?.data?.message || e?.message || "Lỗi tải ảnh bìa lên. Vui lòng thử lại."
+      );
+    } finally {
+      setUploadingCover(false);
+      setCoverLocalPreview(null);
+      URL.revokeObjectURL(previewUrl);
+    }
+  };
+
+  const handleCoverPaste = (e: React.ClipboardEvent<HTMLElement>) => {
+    const file = extractClipboardImage(e);
+    if (file) {
+      e.preventDefault();
+      handleUploadCoverImage(file);
+    }
+  };
+
   const triggerNotifyUpdated = useCallback(() => {
+    try {
+      sessionStorage.removeItem("openquiz_cached_quizzes");
+      sessionStorage.removeItem("openquiz_dashboard_data");
+      Object.keys(sessionStorage)
+        .filter((k) => k.startsWith("cache_my_quizzes_"))
+        .forEach((k) => sessionStorage.removeItem(k));
+    } catch {
+      // Ignore storage errors.
+    }
     onSuccess?.();
     onUpdated?.();
   }, [onSuccess, onUpdated]);
@@ -740,7 +792,10 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
       ...quiz,
       category_id: quiz.category_id ?? quiz.category?.id ?? null,
     });
-    setActiveTab("questions");
+    setActiveTab(initialTab);
+    setCoverError("");
+    setCoverLocalPreview(null);
+    setMetaError("");
     setQSearch("");
     setShowAddQuestion(false);
     setEditingTitle(false);
@@ -749,7 +804,7 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
     setTitleSaved(false);
     loadQuestions();
     loadCategories();
-  }, [isOpen, quiz?.id, loadQuestions, loadCategories]);
+  }, [isOpen, quiz?.id, initialTab, loadQuestions, loadCategories]);
 
   const handleSaveTitle = async () => {
     if (!quiz?.id) return;
@@ -789,16 +844,22 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
 
   const handleSaveMeta = async () => {
     if (!metaDraft || !quiz?.id) return;
+    if (uploadingCover) {
+      setMetaError("Ảnh bìa đang được tải lên, vui lòng chờ giây lát rồi bấm Lưu.");
+      return;
+    }
     if (!metaDraft.title.trim()) {
       setMetaError("Tên đề thi không được để trống.");
       return;
     }
     setSavingMeta(true);
     setMetaError("");
+    const submittedCover = metaDraft.cover_image?.trim() || null;
     try {
       const { data } = await api.put(`/quizzes/${quiz.id}`, {
         title: metaDraft.title.trim(),
         description: metaDraft.description || "",
+        cover_image: submittedCover,
         category_id: metaDraft.category_id || null,
         duration_minutes: Number(metaDraft.duration_minutes) || 60,
         passing_score: Number(metaDraft.passing_score) || 80,
@@ -806,6 +867,8 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
         status: metaDraft.status,
       });
       if (data.success) {
+        const savedCover = data?.data?.cover_image ?? (submittedCover || undefined);
+        setMetaDraft((d) => (d ? { ...d, cover_image: savedCover || undefined } : d));
         setMetaSaved(true);
         setTimeout(() => setMetaSaved(false), 2500);
         triggerNotifyUpdated();
@@ -1471,6 +1534,141 @@ export function EditQuizModal({ isOpen, quiz, onClose, onSuccess, onUpdated }: E
                     className="w-full bg-card border border-border rounded-xl px-3.5 py-2.5 text-sm text-foreground focus:outline-none focus:border-primary resize-none transition-colors duration-200"
                     placeholder="Mô tả ngắn gọn về nội dung đề thi..."
                   />
+                </div>
+
+                {/* Ảnh nền / Ảnh bìa bộ đề */}
+                <div
+                  className="sm:col-span-2 space-y-3 p-3.5 rounded-2xl border border-border bg-secondary/25"
+                  onPaste={handleCoverPaste}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                      <span>Ảnh nền / Ảnh bìa bộ đề</span>
+                    </span>
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        ref={coverFileInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleUploadCoverImage(file);
+                          e.target.value = "";
+                        }}
+                      />
+                      <button
+                        type="button"
+                        disabled={uploadingCover}
+                        onClick={() => coverFileInputRef.current?.click()}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
+                      >
+                        {uploadingCover ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                        ) : (
+                          <UploadCloud className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>{uploadingCover ? "Đang tải lên..." : "Tải ảnh từ máy"}</span>
+                      </button>
+                      {metaDraft.cover_image && !uploadingCover && (
+                        <button
+                          type="button"
+                          onClick={() => setMetaDraft((d) => (d ? { ...d, cover_image: "" } : d))}
+                          className="text-xs font-medium text-muted-foreground hover:text-destructive hover:underline cursor-pointer"
+                        >
+                          Dùng ảnh mặc định
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="relative h-28 sm:h-32 w-full rounded-xl overflow-hidden border border-border bg-muted">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={coverLocalPreview || metaDraft.cover_image || "/images/cover-exam.jpg"}
+                      alt="Xem trước ảnh nền bộ đề"
+                      className="w-full h-full object-cover"
+                    />
+                    <span
+                      className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <span className="absolute bottom-2 left-2.5 text-[11px] font-medium text-white/95 drop-shadow-xs">
+                      {metaDraft.cover_image ? "Ảnh bìa đã chọn" : "Đang dùng ảnh mặc định theo chủ đề"}
+                    </span>
+                    {uploadingCover && (
+                      <div
+                        className="absolute inset-0 bg-black/60 flex items-center justify-center gap-2 text-white text-xs font-medium"
+                        role="status"
+                      >
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        <span>Đang tải ảnh nền lên...</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <input
+                    type="text"
+                    value={metaDraft.cover_image || ""}
+                    onChange={(e) => {
+                      setCoverError("");
+                      setMetaDraft((d) => (d ? { ...d, cover_image: e.target.value } : d));
+                    }}
+                    placeholder="Dán link ảnh (https://...), bấm 'Tải ảnh từ máy', hoặc nhấn Ctrl+V"
+                    aria-label="URL ảnh nền bộ đề"
+                    className="w-full text-xs bg-card border border-border rounded-xl px-3 py-2 focus:outline-none focus:border-primary font-mono placeholder:font-sans placeholder:text-muted-foreground transition-colors duration-200"
+                  />
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {[
+                      { label: "Thi cử", url: "/images/cover-exam.jpg" },
+                      { label: "Lập trình", url: "/images/cover-code.jpg" },
+                      { label: "Mạng & Hệ thống", url: "/images/cover-network.jpg" },
+                      { label: "Học tập", url: "/images/hero-learning.jpg" },
+                    ].map((preset) => {
+                      const active = metaDraft.cover_image === preset.url;
+                      return (
+                        <button
+                          key={preset.url}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            setCoverError("");
+                            setMetaDraft((d) => (d ? { ...d, cover_image: preset.url } : d));
+                          }}
+                          className={cn(
+                            "relative rounded-xl overflow-hidden border-2 aspect-video transition-colors duration-200 cursor-pointer group",
+                            active
+                              ? "border-primary ring-2 ring-primary/20"
+                              : "border-border hover:border-primary/50"
+                          )}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={preset.url}
+                            alt={preset.label}
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute inset-x-0 bottom-0 bg-black/55 px-1.5 py-0.5 text-[10px] font-semibold text-white truncate text-left">
+                            {preset.label}
+                          </span>
+                          {active && (
+                            <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
+                              <Check className="w-2.5 h-2.5" aria-hidden="true" />
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {coverError && (
+                    <div className="flex items-center gap-2 text-destructive text-xs bg-destructive/10 border border-destructive/20 rounded-xl px-3 py-2" role="alert">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{coverError}</span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="sm:col-span-2">
