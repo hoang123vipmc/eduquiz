@@ -322,7 +322,7 @@ export function ExamClockCountdown({ variant = "topbar" }: ExamClockCountdownPro
       ref={containerRef}
       className={cn(
         "print:hidden",
-        isFloating ? "fixed bottom-20 lg:bottom-4 right-4 z-[60]" : "relative shrink-0"
+        isFloating ? "fixed top-16 sm:top-[76px] left-4 z-[60]" : "relative shrink-0"
       )}
     >
       {/* Hidden Compact State */}
@@ -408,7 +408,7 @@ export function ExamClockCountdown({ variant = "topbar" }: ExamClockCountdownPro
           aria-label="Đồng hồ và đếm ngược giờ thi"
           className={cn(
             "w-[330px] max-w-[calc(100vw-24px)] max-h-[min(82dvh,560px)] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl p-4 space-y-3.5 z-[70]",
-            isFloating ? "fixed bottom-32 lg:bottom-16 right-4" : "fixed sm:absolute top-14 sm:top-full right-3 sm:right-0 sm:mt-2"
+            isFloating ? "absolute top-full left-0 mt-2" : "fixed sm:absolute top-14 sm:top-full right-3 sm:right-0 sm:mt-2"
           )}
         >
           {/* Popover Header */}
